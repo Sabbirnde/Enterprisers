@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 220" fill="none" stroke="#89d4b0" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="window"><rect x="0" y="0" width="15" height="24" rx="2"/><path d="M0 9h15M7.5 9v15"/></g>
+    <g id="shutter"><rect width="48" height="61"/><path d="M0 10h48m-48 8h48m-48 8h48m-48 8h48m-48 8h48m-48 8h48"/></g>
+    <g id="awning"><path d="M0 0h132l14 30v4a12 12 0 0 1-23 0 12 12 0 0 1-23 0 12 12 0 0 1-23 0 12 12 0 0 1-23 0 12 12 0 0 1-23 0 12 12 0 0 1-23 0 12 12 0 0 1-23 0v-4z"/><path d="M-15 30h161M8 34 15 0m16 34 5-34m18 34 2-34m21 34L75 0m25 34L95 0m28 34-7-34"/></g>
+    <g id="box"><path d="M0 0h38v29H0zM14 0v11h9V0M5 23h8"/></g>
+  </defs>
+  <g opacity=".24">
+    <path d="M-5 145V64h50V42h48v71h44V75h33V33h53v94h57V66h38M410 95h21V42h41v45h48V64h54v41h39V27h58v112"/>
+    <path d="M55 52h10v10H55zm16 0h10v10H71zm-16 17h10v10H55zm16 0h10v10H71zM179 44h12v20h-12zm20 0h12v20h-12zM440 51h10v16h-10zm17 0h7v16h-7zM626 42h12v12h-12zm19 0h12v12h-12zm-19 22h12v12h-12zm19 0h12v12h-12z"/>
+    <circle cx="522" cy="42" r="27"/>
+    <path d="M119 26q8-6 16 0 8-6 16 0M103 12q6-4 12 0 6-4 12 0M545 19q8-5 16 0 8-5 16 0"/>
+  </g>
+  <g fill="#062f22" opacity=".62">
+    <path d="M-10 206V104h141v102h-141zM0 95h140v9H0M115 206V69h143v137zM110 61h153v8H110z"/>
+    <use href="#window" x="128" y="80"/><use href="#window" x="153" y="80"/><use href="#window" x="208" y="80"/><use href="#window" x="233" y="80"/>
+    <path d="M263 206V55h26v-8l65-34 65 34v8h25v151zM255 55h197v9H255zM285 49l69-36 69 36M275 112V75h157v37"/>
+    <circle cx="354" cy="37" r="10"/><path d="M354 31v6l4 3"/>
+    <path d="M446 206V88h145v118zM441 80h155v8H441zM585 206V115h110v91z"/>
+    <g fill="#0b392b">
+      <use href="#shutter" x="7" y="145"/><use href="#shutter" x="61" y="145"/>
+      <use href="#shutter" x="135" y="145"/><use href="#shutter" x="193" y="145"/>
+      <use href="#shutter" x="291" y="145"/><use href="#shutter" x="369" y="145"/>
+      <use href="#shutter" x="462" y="145"/><use href="#shutter" x="523" y="145"/>
+      <use href="#shutter" x="601" y="145"/><use href="#shutter" x="656" y="145"/>
+      <use href="#awning" x="-30" y="112"/><use href="#awning" x="122" y="112"/><use href="#awning" x="288" y="106"/>
+      <use href="#awning" x="452" y="112"/><use href="#awning" x="610" y="116"/>
+      <use href="#box" x="85" y="177"/><use href="#box" x="124" y="177"/><use href="#box" x="102" y="148"/>
+      <use href="#box" x="406" y="177"/><use href="#box" x="445" y="177"/>
+    </g>
+    <path d="M325 86h58M340 94h28M0 207h680M34 215h86m173 0h100m64 0h115"/>
+  </g>
+</svg>

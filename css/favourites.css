@@ -1,0 +1,75 @@
+.favourite-nav {position:relative;color:var(--green);border-radius:50%}
+.favourite-nav [data-saved-count] {position:absolute;top:1px;right:1px;padding:1px 4px;min-width:19px;border-radius:20px;background:var(--green);color:white;font-size:12px;font-weight:600;line-height:17px;text-align:center}
+.favourite-toggle {display:inline-flex;align-items:center;justify-content:center;flex:none;gap:8px;color:var(--green);border-radius:50%;width:42px;height:42px;transition:background .15s}
+.favourite-toggle:hover {background:var(--pale)}
+.favourite-toggle[aria-pressed=true] {color:var(--red)}
+.favourite-toggle[aria-pressed=true] svg {fill:currentColor}
+.favourite-toggle[aria-pressed=true]:hover {background:var(--rose)}
+.save-label {width:auto;height:auto;min-height:46px;padding:9px 16px;font-size:15px;font-weight:600;background:white;border:1px solid var(--control);border-radius:9px}
+.save-label[aria-pressed=true] {background:var(--rose);border-color:#efccc8}
+.profile-title > div:not(.shop-tools) {min-width:0}
+.shop-tools {margin-left:auto;flex:none;flex-wrap:wrap;max-width:100%}
+.shop-tools .btn {margin-left:0}
+.product-title {gap:20px;flex-wrap:wrap}
+.shop-name {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-6px -8px 0 0}
+.shop-name h3 {flex:1;min-width:100px;overflow-wrap:anywhere}
+.shop-name .favourite-toggle {margin-left:auto}
+.catalog-product {display:flex;align-items:center;border-top:var(--fine);padding-right:14px}
+.catalog-product .row-link {flex:1;border:0;padding-right:10px}
+.saveable-card {display:flex;position:relative;min-width:0}
+.saveable-card .listing-link {flex:1;overflow-wrap:anywhere}
+.saveable-card .favourite-toggle {position:absolute;top:10px;right:10px}
+.saveable-card .listing-link > :first-child {margin-right:38px;min-height:24px;flex-wrap:wrap;row-gap:4px}
+
+.saved-head {background:var(--wash);border-bottom:var(--rule)}
+.saved-head .wrap {padding-block:30px 34px}
+.saved-head h1 {margin:16px 0 8px;font-size:38px}
+.saved-head p {max-width:680px}
+.saved-body {padding-block:28px 72px}
+.saved-import {padding:20px 24px;margin-bottom:22px;border-color:#b8d9c6;background:var(--wash)}
+.saved-import b {color:var(--green);font-size:18px}
+.saved-import p {font-size:16px}
+.saved-tabs {display:flex;gap:28px;border-bottom:var(--rule);margin-bottom:24px}
+.saved-tabs a {display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 2px 12px;border-bottom:3px solid transparent;color:var(--muted);font-weight:600}
+.saved-tabs b {min-width:24px;padding:0 7px;line-height:24px;font-size:14px;border-radius:20px;background:var(--wash);text-align:center}
+.saved-tabs a:hover,.saved-tabs [aria-current] {color:var(--green);border-color:var(--green)}
+.saved-tabs [aria-current] b {background:var(--green);color:white}
+.saved-empty {padding:48px 18px;text-align:center}
+.saved-empty .tile {width:64px;height:64px;margin:0 auto 20px;border-radius:50%}
+.saved-empty h2 {font-size:26px}
+.saved-empty p {margin:8px 0 16px;font-size:17px}
+.saved-empty a {margin:5px;min-height:48px}
+@media (min-width:961px) and (max-width:1170px) {
+  .topbar .language-switch svg {display:none}
+  .topbar .favourite-nav {width:40px}
+}
+@media (max-width:960px) {
+  .saved-head .wrap {padding-block:18px 22px}
+  .saved-head h1 {font-size:28px;margin-top:10px}
+  .saved-body {padding-block:18px 48px}
+  .product-title {margin-top:12px}
+  .profile-head .profile-title {flex-wrap:wrap}
+}
+@media (max-width:640px) {
+  .profile-title .shop-tools {margin-left:0;gap:8px}
+  .shop-tools .btn,.save-label {padding-inline:12px}
+  .saved-head .between,.saved-import {flex-direction:column;align-items:start}
+  .saved-head p,.saved-import p {font-size:16px}
+  .saved-import {padding:16px}
+  .saved-tabs {margin-bottom:16px;justify-content:space-between;gap:4px}
+  .saved-tabs a {font-size:15px;gap:5px;padding:6px 0 10px}
+  .saved-tabs b {font-size:13px;line-height:21px;min-width:21px;padding-inline:5px}
+  .saved-grid {grid-template-columns:minmax(0,1fr)}
+  .saved-empty {padding:32px 16px}
+  .saved-empty h2 {font-size:22px}
+}
+@media (max-width:420px) {
+  .topbar:not(.inside) .row.mobile [data-panel=search] {display:none}
+  .topbar .row.mobile .square {width:39px}
+  .favourite-nav [data-saved-count] {right:0}
+}
+@media (max-width:365px) {
+  .topbar .row.mobile .square {width:36px}
+  .shop-tools .btn,.save-label {font-size:14px;padding-inline:9px}
+  .saved-tabs a {font-size:14px}
+}

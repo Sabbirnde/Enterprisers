@@ -1,0 +1,81 @@
+/* Search suggestions */
+.hero-search,.search-box {position:relative}
+.suggestions {position:absolute;inset:calc(100% + 8px) 0 auto;background:white;color:var(--ink);box-shadow:0 14px 36px #082d2330;border:var(--rule);border-radius:14px;padding:6px;z-index:9;max-height:min(390px,48dvh);overflow:auto;overscroll-behavior:contain;text-align:left}
+.suggestions a {display:flex;align-items:center;gap:12px;padding:9px 10px;min-height:58px;border-radius:9px;font-size:16px}
+.suggestions a:hover,.suggestions a[aria-selected=true] {background:var(--pale);color:var(--green)}
+.suggestions .tile {width:36px;height:36px;border-radius:9px;background:var(--wash);color:var(--green)}
+.suggestions small {font-size:13px;color:var(--grey);flex:none}
+.suggestion-label {min-width:0;flex:1;line-height:1.45}
+.suggestion-label > * {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggestions > a > svg {color:var(--accent)}
+.hero-search:focus-within {box-shadow:0 0 0 3px var(--mint),0 10px 30px #00000038}
+.hero-search input:focus {outline:none}
+.hero-search .square {width:42px;border-radius:9px}
+.hero-search .square:hover {color:var(--green)}
+
+/* Local product history */
+.viewed-products.wrap {padding-top:48px}
+.home .viewed-products h2 {font-size:25px}
+.viewed-links {display:flex;gap:10px;overflow-x:auto;padding-block:12px 6px;scroll-snap-type:x proximity}
+.viewed-links a {padding:10px 16px;background:var(--wash);border:var(--rule);border-radius:12px;white-space:nowrap;scroll-snap-align:start}
+.viewed-products a {font-size:16px;color:var(--green);font-weight:500}
+.viewed-products a:hover {background:var(--pale)}
+.viewed-products .link {min-height:36px;flex:none}
+.search-options .viewed-products {border-top:var(--rule);margin-top:16px;padding-top:14px}
+.search-options .viewed-products summary {color:var(--green);font-size:15px;font-weight:600;cursor:pointer}
+.search-options .viewed-products a {min-height:40px;border-bottom:var(--fine);padding:6px 0}
+.search-options .viewed-products .link {font-size:14px}
+
+/* Public language selection */
+html[lang=bn] .original-name {display:none}
+.original-name {margin:2px 0 8px;color:var(--grey)}
+.topbar .primary {gap:clamp(12px,1.6vw,25px)}
+.topbar .primary a,.topbar .btn {white-space:nowrap}
+html[lang=en] .hero h1 {font-size:clamp(39px,3.6vw,52px);line-height:1.12}
+html[lang=en] .hero h1 .mint {display:block}
+html[lang=en] .hero p {line-height:1.5}
+html[lang=en] .home h2 {line-height:1.2}
+html[lang=en] .preview-list .row {min-height:64px}
+html[lang=en] .profile-title h1 {line-height:1.15}
+html[lang=en] .bottom a {font-size:11px}
+html[lang=en] .product-layout {grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+html[lang=en] .product-layout .row-link {overflow-wrap:anywhere}
+@media (min-width:961px) and (max-width:1160px) {
+  .topbar .primary {font-size:14px;gap:12px}
+  .topbar .wrap {gap:10px}
+  .topbar .btn,.language-switch {padding-inline:8px}
+  .topbar .row {gap:5px}
+  .topbar .brand {font-size:21px;gap:8px}
+}
+@media(max-width:960px) {
+  .language-switch {font-size:14px;padding-inline:6px}
+  .language-switch svg {display:none}
+  .hero-search {gap:2px;padding:5px 6px 5px 12px;max-width:100%}
+  .hero-search input {width:0;padding:8px;font-size:16px}
+  .hero-search .btn {padding-inline:14px}
+  .hero-search .square {width:36px}
+  .hero-search span:first-of-type {flex:none}
+  .suggestions {max-height:min(325px,42dvh)}
+  .suggestions a {gap:8px;padding:8px;height:62px}
+  .suggestions .tile {height:32px;width:32px}
+  .suggestions > a > svg {display:none}
+  .viewed-products.wrap {padding-top:26px}
+  .home .viewed-products h2 {font-size:20px}
+  .viewed-products .link {font-size:14px}
+  .viewed-links {padding-top:6px}
+  .viewed-links a {font-size:15px}
+  html[lang=en] .hero h1 {font-size:clamp(30px,8vw,42px)}
+  html[lang=en] .quick a {font-size:13px}
+  html[lang=en] .profile-title {flex-wrap:wrap}
+  html[lang=en] .profile-title .btn {margin-left:0}
+  html[lang=en] .home .viewed-products h2 {font-size:18px}
+}
+@media(max-width:380px) {
+  .hero-search > svg,.suggestions .tile {display:none}
+  .hero-search .btn {padding-inline:10px}
+  .topbar .row.mobile .square {width:39px}
+  .language-switch {padding-inline:4px}
+  .topbar .brand {gap:6px}
+  html[lang=en] .bottom a {font-size:10px}
+  html[lang=en] .quick a {font-size:11px}
+}
