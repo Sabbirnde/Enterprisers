@@ -3,6 +3,12 @@
 // Keep route IDs independent of display order, even after edits or deletions.
 let groups,products,items,hubs,cities,regions,areas,directory,settings,popular,previewItem;
 let helpline,email,supportNumber,shopsById,productsById;
+const defaultTiles = {
+  url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  maxZoom:19
+};
+let tileConfig = defaultTiles;
 
 // The source also contains page citations inside free-text fields.
 function publicNote(value = '') {
@@ -17,6 +23,7 @@ function displayFields(record) {
 
 function setDirectory(data) {
   settings = displayFields(data.settings);
+  tileConfig = data.tiles && typeof data.tiles.url === 'string' ? data.tiles : defaultTiles;
   helpline = settings.helpline || '[হেল্পলাইন নম্বর]';
   email = settings.email || '[ইমেইল ঠিকানা]';
   supportNumber = settings.supportNumber;

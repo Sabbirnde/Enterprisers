@@ -102,18 +102,22 @@ function createMap(container,full) {
   const canvas = $('.live-map',container);
   const failure = $('.map-failure',container);
   if (!window.L) { failure.hidden=false; return null; }
-  const map = L.map(canvas,{minZoom:2,maxZoom:19,scrollWheelZoom:full,zoomControl:false,
+  const tiles = tileConfig;
+  const maxZoom = tiles.maxZoom || 19;
+  const map = L.map(canvas,{minZoom:2,maxZoom,scrollWheelZoom:full,zoomControl:false,
     attributionControl:false,worldCopyJump:true}).setView([23.75,90.38],7);
   L.control.zoom({zoomInTitle:'Zoom in',zoomOutTitle:'Zoom out'}).addTo(map);
   L.control.attribution({prefix:false,position:'topright'}).addTo(map)
-    .addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors');
+    .addAttribution(tiles.attribution);
   let layer;
   function startTiles() {
     if (layer || !canvas.isConnected) return;
     if (!hasServer || !navigator.onLine) { failure.hidden=false; return; }
-    layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-      maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',updateWhenIdle:true,keepBuffer:1
-    });
+    const options = {
+      maxZoom,referrerPolicy:'strict-origin-when-cross-origin',updateWhenIdle:true,keepBuffer:1
+    };
+    if (tiles.subdomains) options.subdomains = tiles.subdomains;
+    layer = L.tileLayer(tiles.url,options);
     layer.on('tileload',()=>{ failure.hidden=true; });
     layer.on('load',()=>{
       const tiles = [...canvas.querySelectorAll('.leaflet-tile')];

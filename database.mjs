@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { encodePhoto } from './images.mjs';
 import seedDirectory from './js/data.js';
 import listingDuplicates from './js/duplicates.js';
@@ -126,6 +127,19 @@ export function openDatabase(file) {
     revision TEXT NOT NULL DEFAULT (lower(hex(randomblob(12)))),
     updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS password_resets (
+    userId INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    token_hash BLOB NOT NULL,
+    expires INTEGER NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS sessions (
+    token_hash BLOB PRIMARY KEY,
+    userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires INTEGER NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS sessions_user ON sessions(userId)`);
   transaction(db,() => {
     for (const table of ['markets','shops']) {
       const existing = db.prepare(`PRAGMA table_info(${table})`).all();
@@ -368,6 +382,67 @@ function updateUser(db,adminId,id,body) {
   if (id === adminId && (!active || body.role !== 'admin'))
     throw new InputError('নিজের অ্যাডমিন অধিকার পরিবর্তন করা যাবে না।',409);
   db.prepare('UPDATE users SET name=?,role=?,active=? WHERE id=?').run(name,body.role,Number(active),id);
+  if (!active) db.prepare('DELETE FROM password_resets WHERE userId=?').run(id);
+}
+
+const resetTTL = 3600000;
+const tokenHash = code => createHash('sha256').update(code).digest();
+
+export function createPasswordReset(db,id) {
+  const user = db.prepare('SELECT id,active FROM users WHERE id=?').get(validId(id));
+  if (!user) throw new InputError('তথ্য পাওয়া যায়নি।',404);
+  if (!user.active) throw new InputError('নিষ্ক্রিয় একাউন্টের জন্য রিসেট কোড তৈরি করা যায় না।',409);
+  const code = randomBytes(18).toString('base64url');
+  const expires = Date.now() + resetTTL;
+  db.prepare('INSERT OR REPLACE INTO password_resets(userId,token_hash,expires,created) VALUES (?,?,?,CURRENT_TIMESTAMP)')
+    .run(user.id,tokenHash(code),expires);
+  return {code,expires};
+}
+
+export function verifyPasswordReset(db,userId,code) {
+  if (typeof code !== 'string' || !code || code.length > 64) return false;
+  const row = db.prepare('SELECT token_hash,expires FROM password_resets WHERE userId=?').get(userId);
+  if (!row || row.expires <= Date.now()) return false;
+  const candidate = tokenHash(code);
+  return row.token_hash.length === candidate.length && timingSafeEqual(row.token_hash,candidate);
+}
+
+export function consumePasswordReset(db,userId,code,salt,hash) {
+  return transaction(db,() => {
+    const user = db.prepare('SELECT active FROM users WHERE id=?').get(userId);
+    if (!user?.active || !verifyPasswordReset(db,userId,code))
+      throw new InputError('রিসেট কোড সঠিক নয় বা মেয়াদ শেষ হয়েছে।',403);
+    db.prepare('UPDATE users SET salt=?,password_hash=? WHERE id=?').run(salt,hash,userId);
+    db.prepare('DELETE FROM password_resets WHERE userId=?').run(userId);
+    db.prepare('DELETE FROM sessions WHERE userId=?').run(userId);
+    return true;
+  });
+}
+
+export function createSession(db,userId,expires) {
+  const id = randomBytes(32).toString('hex');
+  db.prepare('INSERT INTO sessions(token_hash,userId,expires) VALUES (?,?,?)').run(tokenHash(id),userId,expires);
+  return id;
+}
+
+export function readSession(db,sid) {
+  if (typeof sid !== 'string' || !/^[a-f0-9]{64}$/.test(sid)) return null;
+  return db.prepare(`SELECT u.id,u.name,u.role FROM sessions s
+    JOIN users u ON u.id=s.userId
+    WHERE s.token_hash=? AND s.expires>? AND u.active=1`).get(tokenHash(sid),Date.now()) || null;
+}
+
+export function deleteSession(db,sid) {
+  if (typeof sid !== 'string' || !/^[a-f0-9]{64}$/.test(sid)) return;
+  db.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(sid));
+}
+
+export function deleteUserSessions(db,userId) {
+  db.prepare('DELETE FROM sessions WHERE userId=?').run(userId);
+}
+
+export function pruneSessions(db) {
+  db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
 }
 
 function review(db,id,body,kind) {

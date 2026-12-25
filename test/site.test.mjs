@@ -1,5 +1,6 @@
 import test, {before, after} from 'node:test';
 import assert from 'node:assert/strict';
+import {once} from 'node:events';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {createInterface} from 'node:readline';
@@ -309,4 +310,44 @@ test('Optional photos appear on shop, product and search cards without embedding
   shop.imageId = '7" onload="bad()';
   view.setDirectory(data);
   assert.doesNotMatch(view.shopPage(shop.id),/onload|data-photo=/);
+});
+
+test('Map tile provider is configurable via env vars and reflected in CSP img-src',async () => {
+  const res = await fetch(url+'/api/directory');
+  assert.match(res.headers.get('content-security-policy'),/img-src 'self' data: https:\/\/tile\.openstreetmap\.org;/);
+  const body = await res.json();
+  assert.equal(body.tiles.url,'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+  assert.equal(body.tiles.maxZoom,19);
+
+  const customUrl = 'https://{s}.tiles.example.test/v1/{z}/{x}/{y}{r}.png';
+  const child = spawn(process.execPath,['server.mjs'],{
+    cwd:new URL('../',import.meta.url),
+    env:{...process.env,PORT:'0',DEMO_DB:'memory',TILE_URL:customUrl,TILE_ATTRIBUTION:'Custom Tiles',TILE_SUBDOMAINS:'abcd',TILE_MAX_ZOOM:'18'},
+    windowsHide:true,stdio:['ignore','pipe','pipe']
+  });
+  try {
+    let customOrigin = '';
+    for await (const line of createInterface({input:child.stdout})) {
+      if (line.startsWith('Enterprisers running at ')) { customOrigin = line.split(' ').at(-1); break; }
+    }
+    assert.ok(customOrigin);
+    const customRes = await fetch(customOrigin+'/api/directory');
+    assert.match(customRes.headers.get('content-security-policy'),/img-src 'self' data: https:\/\/\*\.tiles\.example\.test;/);
+    const customData = await customRes.json();
+    assert.deepEqual(customData.tiles,{url:customUrl,attribution:'Custom Tiles',maxZoom:18,subdomains:'abcd'});
+  } finally {
+    if (child.exitCode == null && child.pid) {
+      const closed = once(child,'exit');
+      child.kill();
+      await closed;
+    }
+  }
+
+  const bad = spawn(process.execPath,['server.mjs'],{
+    cwd:new URL('../',import.meta.url),
+    env:{...process.env,PORT:'0',DEMO_DB:'memory',TILE_URL:'http://insecure.example.test/{z}/{x}/{y}.png'},
+    windowsHide:true,stdio:['ignore','ignore','pipe']
+  });
+  const [code] = await once(bad,'exit');
+  assert.notEqual(code,0);
 });

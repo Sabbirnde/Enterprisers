@@ -1,0 +1,16 @@
+[Unit]
+Description=Online SQLite backup for Enterprisers
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=enterprisers
+Group=enterprisers
+WorkingDirectory=/opt/enterprisers
+EnvironmentFile=/etc/enterprisers/env
+ExecStart=/usr/bin/node /opt/enterprisers/backup.mjs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/enterprisers

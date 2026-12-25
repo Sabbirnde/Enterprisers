@@ -94,7 +94,7 @@ function render() {
     community:communityPage,
     caution:cautionPage,
     contact:() => contactPage(arg),
-    login:() => accountPage(arg === 'signup')
+    login:() => accountPage(arg === 'reset' ? 'reset' : arg === 'signup')
   };
   const page = Object.hasOwn(pages,key) && (key !== 'product' || products[id]) ? key : 'home';
   const title = page === 'product' ? products[id] : titleFor[page] ||
@@ -325,6 +325,9 @@ document.addEventListener('submit',async event => {
       signalFavourites();
       if (currentPage==='supplier') return render();
       visit(location.hash.endsWith('/favourites') || guestRoutes.length ? 'favourites' : 'login');
+    } else if (action === 'reset-password') {
+      form.reset();
+      response.textContent = 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।';
     } else {
       form.reset();
       if (action === 'contact') updateTopic();

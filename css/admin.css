@@ -232,6 +232,10 @@ dd {margin:0;white-space:pre-wrap}
 .verify-option small {display:block;color:var(--grey);margin:4px 0 12px}
 .verify-option input:disabled {opacity:.55}
 .badge-status.verified:before {display:none}
+.reset-box {margin-top:16px;padding:14px;background:var(--wash);border:var(--rule);border-radius:12px}
+#reset-output {margin-top:12px}
+#reset-output .row {gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+#reset-code {padding:6px 10px;border-radius:8px;background:white;border:var(--rule);font-size:15px;letter-spacing:.03em;user-select:all}
 
 #access .language-switch {float:right}
 .admin-bar .language-switch {color:var(--green);gap:5px}

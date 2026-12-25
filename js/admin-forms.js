@@ -65,7 +65,15 @@ function userFields(row) {
       ${select('role','ভূমিকা',row.role,[['member','সদস্য'],['admin','অ্যাডমিন']])}
       ${check('active','সক্রিয় একাউন্ট',row.active)}
     </fieldset><p class="hint">${self ? 'নিজের ভূমিকা বা সক্রিয় অবস্থা পরিবর্তন করা যায় না।' :
-    'অ্যাডমিনরা ব্যবহারকারীসহ সব তথ্য পরিচালনা করতে পারবেন। পরিবর্তনের পর এই ব্যবহারকারীকে আবার লগইন করতে হবে।'}</p>`;
+    'অ্যাডমিনরা ব্যবহারকারীসহ সব তথ্য পরিচালনা করতে পারবেন। পরিবর্তনের পর এই ব্যবহারকারীকে আবার লগইন করতে হবে।'}</p>
+    ${row.active ? `<section class="reset-box">
+      <button type="button" class="btn outline" data-reset-code="${row.id}">রিসেট কোড তৈরি করুন</button>
+      <div id="reset-output" hidden>
+        <p class="hint">একবার ব্যবহারযোগ্য কোড (১ ঘণ্টা কার্যকর, বন্ধ করলে আর দেখা যাবে না):</p>
+        <div class="row"><code id="reset-code" translate="no"></code>
+          <button type="button" class="btn outline" data-copy-reset>কপি করুন</button></div>
+      </div>
+    </section>` : '<p class="hint">রিসেট কোড তৈরি করতে আগে একাউন্টটি সক্রিয় করুন।</p>'}`;
 }
 
 function reviewFields(row) {
@@ -255,6 +263,20 @@ document.addEventListener('click',async event => {
     if (d.add) edit(d.add);
     if (d.delete) edit(d.delete,+d.id,true);
     if (d.page) { page += Number(d.page); result(); $('#content').scrollIntoView(); }
+    if (d.resetCode) {
+      button.disabled = true;
+      try {
+        const result = await request(`admin/users/${d.resetCode}/reset-code`,'POST',{});
+        $('#reset-code',editor).textContent = result.code;
+        $('#reset-output',editor).hidden = false;
+        toast('রিসেট কোড তৈরি হয়েছে।');
+      } finally { button.disabled = false; }
+    }
+    if ('copyReset' in d) {
+      const code = $('#reset-code',editor)?.textContent || '';
+      if (code && navigator.clipboard) await navigator.clipboard.writeText(code);
+      toast('রিসেট কোড কপি করা হয়েছে।');
+    }
     if (button.id === 'signout') {
       await request('logout','POST',{});
       showLogin(false);

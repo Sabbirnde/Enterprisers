@@ -3,5 +3,5 @@
   "private": true,
   "version": "1.1.0",
   "engines": { "node": ">=22.13" },
-  "scripts": { "start": "node server.mjs", "test": "node --test test/admin.test.mjs test/site.test.mjs" }
+  "scripts": { "start": "node server.mjs", "backup": "node backup.mjs", "test": "node --test test/admin.test.mjs test/site.test.mjs" }
 }

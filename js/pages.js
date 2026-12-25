@@ -140,9 +140,12 @@ function updateTopic() {
   $('textarea[name=message]').placeholder = topic.msg;
 }
 
-function accountPage(signup,supplier = false) {
-  const greeting = user ? escapeHTML(user.name) : signup ? 'একাউন্ট খুলে শুরু করুন' : 'আবার স্বাগতম';
-  const subtitle = signup ? 'কয়েকটি তথ্য দিয়ে একাউন্ট খুলুন। কোনো ফি নেই।' : 'লগইন করে আপনার সেভ করা ঠিকানা ও কমিউনিটির আলোচনায় ফিরে যান।';
+function accountPage(mode,supplier = false) {
+  const signup = mode === 'signup' || mode === true;
+  const reset = mode === 'reset';
+  const greeting = user ? escapeHTML(user.name) : reset ? 'পাসওয়ার্ড রিসেট করুন' : signup ? 'একাউন্ট খুলে শুরু করুন' : 'আবার স্বাগতম';
+  const subtitle = reset ? 'অ্যাডমিনের কাছ থেকে পাওয়া একবার ব্যবহারযোগ্য রিসেট কোড এবং নতুন পাসওয়ার্ড দিন।'
+    : signup ? 'কয়েকটি তথ্য দিয়ে একাউন্ট খুলুন। কোনো ফি নেই।' : 'লগইন করে আপনার সেভ করা ঠিকানা ও কমিউনিটির আলোচনায় ফিরে যান।';
   return `<section class="account"><div class="wrap split">
     <div class="account-intro"><div class="eyebrow">${supplier ? 'সরবরাহকারী প্রোফাইল' : 'আপনার একাউন্ট'}</div><h1 ${user ? 'translate="no"' : ''}>${supplier ? 'আপনার দোকান পরিচালনা করুন' : greeting}</h1>
       <p>${supplier ? 'নতুন দোকান যোগ করতে বা তালিকায় থাকা দোকানের দায়িত্ব নিতে একাউন্ট খুলুন অথবা লগইন করুন।' : user ? 'আপনি লগইন করেছেন।' : subtitle}</p>
@@ -154,6 +157,18 @@ function accountPage(signup,supplier = false) {
         <a class="btn outline" href="#categories">ক্যাটাগরি</a> <a class="btn outline" href="#community">কমিউনিটি</a>
         ${user.admin ? '<a class="btn" href="/admin">অ্যাডমিন প্যানেল</a>' : ''}
         <button id="logout" class="btn ghost">লগআউট</button>`
+        : reset ? `<form method="post" data-action="reset-password">
+          <p class="switch">রিসেট কোড না থাকলে <a class="link" href="#contact/question">যোগাযোগ করুন</a>।</p>
+          ${identifier}
+          <label class="field">রিসেট কোড<input name="code" type="password" required maxlength="64" autocomplete="one-time-code" placeholder="একবার ব্যবহারযোগ্য কোড"></label>
+          <div class="password">
+            <label class="field">নতুন পাসওয়ার্ড<input name="password" type="password" required maxlength="128"
+              autocomplete="new-password" placeholder="কমপক্ষে ৮টি অক্ষর" minlength="8"></label>
+            <button type="button" id="show-password">দেখান</button>
+          </div>
+          ${submit('পাসওয়ার্ড পরিবর্তন করুন')}
+          <p class="switch"><button type="button" data-mode="login">লগইনে ফিরুন</button></p>
+        </form>`
         : `<div class="segments">
           <button data-mode="login" aria-pressed="${!signup}">লগইন</button>
           <button data-mode="signup" aria-pressed="${signup}">একাউন্ট খুলুন</button>
@@ -166,7 +181,7 @@ function accountPage(signup,supplier = false) {
             <button type="button" id="show-password">দেখান</button>
           </div>
           ${signup ? `<label class="consent"><input type="checkbox" name="consent" required>আমি সাইটের শর্তাবলী ও গোপনীয়তা নীতি মেনে নিচ্ছি।</label>`
-            : '<div class="forgot"><a class="link" href="#contact/question">পাসওয়ার্ড ভুলে গেছেন?</a></div>'}
+            : '<div class="forgot"><a class="link" href="#login/reset">পাসওয়ার্ড ভুলে গেছেন?</a></div>'}
           ${submit(signup ? 'একাউন্ট খুলুন' : 'লগইন করুন')}
           <p class="switch">${signup ? 'আগে থেকেই একাউন্ট আছে?' : 'নতুন এসেছেন?'}
             <button type="button" data-mode="${signup ? 'login' : 'signup'}">${signup ? 'লগইন করুন' : 'একাউন্ট খুলুন'}</button></p>

@@ -1,6 +1,7 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {request as httpRequest} from 'node:http';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -10,6 +11,7 @@ import {DatabaseSync} from 'node:sqlite';
 import listingQuality from '../js/quality.js';
 import listingDuplicates from '../js/duplicates.js';
 import {directory,openDatabase} from '../database.mjs';
+import {createBackup} from '../backup.mjs';
 
 const data = await mkdtemp(join(tmpdir(),'enterprisers-'));
 const file = join(data,'enterprisers.sqlite');
@@ -182,7 +184,8 @@ test('Settings, catalog and admin account persist across restart',async () => {
   await stop();
   await launch();
   assert.equal((await call('setup')).available,false);
-  await call('admin','GET',undefined,session,403);
+  await call('admin','GET',undefined,'',403);
+  await call('admin','GET',undefined,session,200);
   session = (await call('admin-login','POST',adminAccount,'')).cookie;
   const saved = await call('admin');
   assert.ok(saved.categories.some(c=>c.id===id));
@@ -571,4 +574,157 @@ test('Supplier review survives restart, checks account access and respects hidde
   assert.ok(!(await call('directory')).shops.find(s=>s.id===live.shopId));
   assert.equal((await call('admin')).shops.find(s=>s.id===live.shopId).note,'New details');
   await call('admin/shops/'+live.shopId,'DELETE',{});
+});
+
+test('Password reset codes are admin-issued, single-use, expiring and invalidate existing sessions',async()=>{
+  const contact = 'reset-user@example.test';
+  const signup = await call('signup','POST',{name:'Reset User',contact,password:'old-password-1',consent:'on'},'');
+  const memberCookie = signup.cookie;
+  const users = (await call('admin')).users;
+  const member = users.find(u=>u.contact===contact);
+  assert.ok(member);
+
+  // Only admins can issue reset codes.
+  await call(`admin/users/${member.id}/reset-code`,'POST',{},'',403);
+  await call(`admin/users/${member.id}/reset-code`,'POST',{},memberCookie,403);
+
+  const first = await call(`admin/users/${member.id}/reset-code`,'POST',{});
+  assert.ok(first.code && first.code.length >= 20);
+  assert.ok(first.expires > Date.now());
+
+  // Generating a new code replaces and invalidates the previous code.
+  const second = await call(`admin/users/${member.id}/reset-code`,'POST',{});
+  assert.notEqual(second.code,first.code);
+  await call('reset-password','POST',{contact,code:first.code,password:'new-password-2'},'',403);
+  await call('reset-password','POST',{contact:'other@example.test',code:second.code,password:'new-password-2'},'',403);
+  await call('reset-password','POST',{contact,code:second.code,password:'short'},'',400);
+
+  // Using the valid code resets password, invalidates active sessions and consumes the token.
+  const reset = await call('reset-password','POST',{contact,code:second.code,password:'new-password-2'},memberCookie);
+  assert.equal(reset.reset,true);
+  assert.equal((await call('session','GET',undefined,memberCookie)).user,null);
+  await call('login','POST',{contact,password:'old-password-1'},'',401);
+  const relogin = await call('login','POST',{contact,password:'new-password-2'},'');
+  assert.equal(relogin.user.name,'Reset User');
+  await call('reset-password','POST',{contact,code:second.code,password:'third-password-3'},'',403);
+
+  // Expired reset token is rejected.
+  const expired = await call(`admin/users/${member.id}/reset-code`,'POST',{});
+  const liveDb = openDatabase(file);
+  liveDb.prepare('UPDATE password_resets SET expires=? WHERE userId=?').run(Date.now()-1000,member.id);
+  liveDb.close();
+  await call('reset-password','POST',{contact,code:expired.code,password:'after-expiry-4'},'',403);
+
+  // Deactivating a user clears any active reset code and blocks creating a new one.
+  const pending = await call(`admin/users/${member.id}/reset-code`,'POST',{});
+  await call(`admin/users/${member.id}`,'PUT',{name:'Reset User',role:'member',active:false});
+  await call(`admin/users/${member.id}/reset-code`,'POST',{},session,409);
+  await call('reset-password','POST',{contact,code:pending.code,password:'while-inactive-5'},'',403);
+});
+
+test('SQLite sessions persist across server restarts, honour logout and expire cleanly',async()=>{
+  const contact = 'session-user@example.test';
+  const {cookie:memberCookie,user} = await call('signup','POST',{name:'Session User',contact,password:'session-password-1',consent:'on'},'');
+  const {cookie:adminCookie} = await call('admin-login','POST',adminAccount,'');
+
+  // Verify raw session tokens are hashed, never stored in plaintext.
+  const sid = memberCookie.split('=')[1];
+  const dbBefore = openDatabase(file);
+  const stored = dbBefore.prepare('SELECT token_hash FROM sessions').all();
+  assert.ok(stored.length >= 2);
+  assert.ok(stored.every(row => !Buffer.from(row.token_hash).toString('hex').includes(sid)));
+  dbBefore.close();
+
+  // Both member and admin sessions remain valid after restart.
+  await stop();
+  await launch();
+  assert.equal((await call('session','GET',undefined,memberCookie)).user.name,user.name);
+  assert.equal((await call('session','GET',undefined,adminCookie)).user.admin,true);
+
+  // Logout removes the session persistently across restarts.
+  await call('logout','POST',{},memberCookie);
+  await stop();
+  await launch();
+  assert.equal((await call('session','GET',undefined,memberCookie)).user,null);
+  assert.equal((await call('session','GET',undefined,adminCookie)).user.admin,true);
+
+  // Expired session is rejected and pruned.
+  const relogin = (await call('login','POST',{contact,password:'session-password-1'},'')).cookie;
+  const dbExpire = openDatabase(file);
+  dbExpire.prepare('UPDATE sessions SET expires=? WHERE userId=(SELECT id FROM users WHERE contact=?)').run(Date.now()-1000,contact);
+  dbExpire.close();
+  assert.equal((await call('session','GET',undefined,relogin)).user,null);
+  await stop();
+  await launch();
+  const dbCheck = openDatabase(file);
+  assert.equal(dbCheck.prepare('SELECT COUNT(*) AS n FROM sessions WHERE expires<=?').get(Date.now()).n,0);
+  dbCheck.close();
+  session = adminCookie;
+});
+
+test('Reverse proxy HTTPS settings enforce Host/Origin, HSTS, Secure cookies and health endpoint',async()=>{
+  assert.deepEqual(await call('health','GET',undefined,''),{ok:true,cookie:undefined});
+
+  const child = spawn(process.execPath,['server.mjs'],{
+    cwd:new URL('../',import.meta.url),
+    env:{...process.env,PORT:'0',DEMO_DB:'memory',PUBLIC_URL:'https://directory.example.test',TRUST_PROXY:'1'},
+    windowsHide:true,stdio:['ignore','pipe','pipe']
+  });
+  try {
+    let proxyOrigin = '';
+    for await (const line of createInterface({input:child.stdout})) {
+      if (line.startsWith('Enterprisers running at ')) { proxyOrigin = line.split(' ').at(-1); break; }
+    }
+    assert.ok(proxyOrigin);
+    const rawCall = (path,method,headers,body) => new Promise((resolve,reject) => {
+      const target = new URL(path,proxyOrigin);
+      const req = httpRequest(target,{method,headers},res => {
+        res.resume();
+        res.on('end',() => resolve({status:res.statusCode,headers:res.headers}));
+      });
+      req.on('error',reject);
+      if (body) req.write(body);
+      req.end();
+    });
+
+    const badHost = await rawCall('/api/health','GET',{Host:'evil.example.test'});
+    assert.equal(badHost.status,403);
+
+    const headers = {Host:'directory.example.test','X-Forwarded-Proto':'https',Origin:'https://directory.example.test','Content-Type':'application/json'};
+    const okRes = await rawCall('/api/health','GET',headers);
+    assert.equal(okRes.status,200);
+    assert.equal(okRes.headers['strict-transport-security'],'max-age=31536000; includeSubDomains');
+    assert.equal(okRes.headers['referrer-policy'],'strict-origin-when-cross-origin');
+
+    const badOrigin = await rawCall('/api/signup','POST',{...headers,Origin:'https://attacker.example.test'},JSON.stringify({}));
+    assert.equal(badOrigin.status,403);
+
+    const signup = await rawCall('/api/signup','POST',headers,JSON.stringify({name:'Proxy User',contact:'proxy@example.test',password:'proxy-password-1',consent:'on'}));
+    assert.equal(signup.status,200);
+    assert.match(signup.headers['set-cookie'][0],/;\s*Secure\b/);
+  } finally {
+    if (child.exitCode == null && child.pid) {
+      const closed = once(child,'exit');
+      child.kill();
+      await closed;
+    }
+  }
+});
+
+test('Online SQLite backup creates verified snapshots and prunes oldest beyond keep',async()=>{
+  const backupDir = join(data,'backups-test');
+  const liveDb = openDatabase(file);
+  try {
+    const b1 = createBackup(liveDb,{backupDir,keep:2});
+    const b2 = createBackup(liveDb,{backupDir,keep:2});
+    const b3 = createBackup(liveDb,{backupDir,keep:2});
+    assert.equal(b3.pruned.length,1);
+    const snap = new DatabaseSync(b3.file,{readOnly:true});
+    assert.equal(snap.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    assert.ok(snap.prepare('SELECT COUNT(*) AS n FROM shops').get().n >= 450);
+    snap.close();
+    assert.ok(b1.bytes > 0 && b2.bytes > 0 && b3.bytes > 0);
+  } finally {
+    liveDb.close();
+  }
 });

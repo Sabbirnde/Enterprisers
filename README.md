@@ -36,7 +36,17 @@ In the admin dashboard, edit a shop or market. Under **Map pin**, enter latitude
 
 ### Map services and attribution
 
-The interface bundles [Leaflet 1.9.4](https://leafletjs.com/) with its [license](assets/leaflet-license.txt). No API key or billing account is required. Online maps use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The public tile service is best effort and subject to the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Use a suitable tile provider for higher traffic. To change the source, update the tile URL and attribution in `js/nearby.js` and the image source allowlist in `server.mjs`.
+The interface bundles [Leaflet 1.9.4](https://leafletjs.com/) with its [license](assets/leaflet-license.txt). No API key or billing account is required locally. By default, online maps use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), whose public tile service is best effort and subject to the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). For production or higher traffic, configure a tile provider via environment variables (the server automatically updates the `Content-Security-Policy` `img-src` allowlist to match `TILE_URL`):
+
+```powershell
+$env:TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
+$env:TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+$env:TILE_SUBDOMAINS = 'abcd'
+$env:TILE_MAX_ZOOM = '19'
+node server.mjs
+```
+
+`TILE_URL` must be an `https://` URL without embedded credentials. `TILE_SUBDOMAINS` (defaults to `abc` when `{s}` is present) and `TILE_MAX_ZOOM` (defaults to `19`) are optional.
 
 `js/market-locations.js` includes area reference coordinates and source IDs. OSM-derived entries are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The OSM subset uses named features and approximate way centres from [Geofabrik's Bangladesh extract](https://download.geofabrik.de/asia/bangladesh.html) dated 2017-01-01, supplemented by OSM references via [Mapcarta](https://mapcarta.com/). The prefixes `n` and `w` indicate nodes and ways. [GeoNames Bangladesh](https://download.geonames.org/export/dump/) entries are attributed by ID under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Coordinates were selected by place, rounded and matched to directory markets. Other area references are rounded estimates from coordinates already present in the directory. The site does not bulk-download tiles or resolve Google short links.
 
@@ -140,8 +150,28 @@ In [দোকান ও উৎস](http://127.0.0.1:3000/admin#shops), open a na
 
 - The first migration preserves existing accounts and form submissions, and imports nine categories, 149 products, 115 location groups and 456 sourcing entries from the supplied Bangladesh Wholesale Directory. Entries may describe regions, suppliers or markets. The addresses, map destinations and phone numbers have not been independently verified. The support phone is used as the helpline. The donation number is separate.
 - The local database is `.data/enterprisers.sqlite`. Stop the server before copying it for a backup. Keep the entire `.data` folder private. The source archive excludes it.
-- Sessions last up to one day and end on server restart. Passwords use salted scrypt hashes. Browser storage holds the selected language, guest favourites, product and search history, and checklist progress.
-- Review actions update local records. They do not send email or SMS, create memberships or publish private submissions. The server listens on the local machine only. Production hosting and account recovery are outside this version.
+- Sessions last up to one day and are stored hashed in SQLite so they persist across server restarts. Passwords use salted scrypt hashes. Browser storage holds the selected language, guest favourites, product and search history, and checklist progress.
+- Review actions update local records. They do not send email or SMS, create memberships or publish private submissions. By default, the server listens on `127.0.0.1` for local use; use the hosting configs in `deploy/` to run behind HTTPS.
+
+## Production hosting and automated backups
+
+Starter configurations live in [`deploy/`](deploy/):
+
+- **Reverse proxy / HTTPS**: [`deploy/Caddyfile`](deploy/Caddyfile) (recommended, automatic Let's Encrypt TLS) or [`deploy/nginx.conf`](deploy/nginx.conf). Both proxy to `127.0.0.1:3000`, allow 15 MB request bodies for 8 MB photo uploads, and forward `X-Forwarded-Proto`.
+- **Environment variables**: Copy [`deploy/.env.example`](deploy/.env.example) and set `PUBLIC_URL=https://your-domain`, `TRUST_PROXY=1`, `ENTERPRISERS_DATA`, and optional `TILE_*` / `BACKUP_*` values. When HTTPS is active, the server automatically marks session cookies `Secure` and sends `Strict-Transport-Security`.
+- **Health check & graceful shutdown**: `GET /api/health` verifies database connectivity and returns `{ "ok": true }`. `SIGTERM` / `SIGINT` close active HTTP connections and flush SQLite cleanly.
+- **Systemd (Linux VPS)**: Install [`deploy/enterprisers.service`](deploy/enterprisers.service) plus [`deploy/enterprisers-backup.service`](deploy/enterprisers-backup.service) and [`deploy/enterprisers-backup.timer`](deploy/enterprisers-backup.timer) for hardened hosting and daily automated backups.
+- **Docker**: Build and run with [`deploy/Dockerfile`](deploy/Dockerfile) and [`deploy/compose.yaml`](deploy/compose.yaml) (persists `/data`, enables health checks and 24-hour backups).
+
+### Manual or scheduled SQLite backups
+
+Run an online, integrity-checked snapshot at any time (safe while the server is running, using SQLite `VACUUM INTO`):
+
+```powershell
+npm run backup
+```
+
+Snapshots are saved under `.data/backups/` (or `BACKUP_DIR`) and older backups beyond `BACKUP_KEEP` (default `14`) are pruned automatically. Copy off-host backups to encrypted storage separately. Set `BACKUP_INTERVAL_HOURS=24` to run backups on a timer inside `server.mjs` instead of using cron, Windows Task Scheduler, or systemd timers.
 
 ## Development
 

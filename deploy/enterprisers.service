@@ -1,0 +1,24 @@
+[Unit]
+Description=Enterprisers Wholesale Directory
+After=network.target
+
+[Service]
+Type=simple
+User=enterprisers
+Group=enterprisers
+WorkingDirectory=/opt/enterprisers
+EnvironmentFile=/etc/enterprisers/env
+ExecStart=/usr/bin/node /opt/enterprisers/server.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/enterprisers
+
+[Install]
+WantedBy=multi-user.target

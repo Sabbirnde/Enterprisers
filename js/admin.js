@@ -113,6 +113,7 @@ function showLogin(setup) {
       <label>পাসওয়ার্ড<input name="password" type="password" minlength="8" maxlength="128" autocomplete="${setup ? 'new-password' : 'current-password'}" placeholder="কমপক্ষে ৮টি অক্ষর" required></label>
       <div role="alert" class="problem"></div>
       <button class="btn" type="submit">${setup ? 'অ্যাডমিন তৈরি করুন' : 'লগইন করুন'} ${arrow}</button>
+      ${setup ? '' : '<a class="link" href="/#login/reset">পাসওয়ার্ড ভুলে গেছেন?</a>'}
       <a class="link" href="/">${icon('back',17)} হোমে ফিরুন</a>
     </form></div></main>`;
 }
