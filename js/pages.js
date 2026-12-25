@@ -143,17 +143,30 @@ function updateTopic() {
 function accountPage(mode,supplier = false) {
   const signup = mode === 'signup' || mode === true;
   const reset = mode === 'reset';
+  const changing = !!user && mode === 'password';
   const greeting = user ? escapeHTML(user.name) : reset ? 'পাসওয়ার্ড রিসেট করুন' : signup ? 'একাউন্ট খুলে শুরু করুন' : 'আবার স্বাগতম';
   const subtitle = reset ? 'অ্যাডমিনের কাছ থেকে পাওয়া একবার ব্যবহারযোগ্য রিসেট কোড এবং নতুন পাসওয়ার্ড দিন।'
     : signup ? 'কয়েকটি তথ্য দিয়ে একাউন্ট খুলুন। কোনো ফি নেই।' : 'লগইন করে আপনার সেভ করা ঠিকানা ও কমিউনিটির আলোচনায় ফিরে যান।';
   return `<section class="account"><div class="wrap split">
-    <div class="account-intro"><div class="eyebrow">${supplier ? 'সরবরাহকারী প্রোফাইল' : 'আপনার একাউন্ট'}</div><h1 ${user ? 'translate="no"' : ''}>${supplier ? 'আপনার দোকান পরিচালনা করুন' : greeting}</h1>
-      <p>${supplier ? 'নতুন দোকান যোগ করতে বা তালিকায় থাকা দোকানের দায়িত্ব নিতে একাউন্ট খুলুন অথবা লগইন করুন।' : user ? 'আপনি লগইন করেছেন।' : subtitle}</p>
+    <div class="account-intro"><div class="eyebrow">${supplier ? 'সরবরাহকারী প্রোফাইল' : 'আপনার একাউন্ট'}</div><h1 ${user ? 'translate="no"' : ''}>${supplier ? 'আপনার দোকান পরিচালনা করুন' : changing ? 'পাসওয়ার্ড পরিবর্তন' : greeting}</h1>
+      <p>${supplier ? 'নতুন দোকান যোগ করতে বা তালিকায় থাকা দোকানের দায়িত্ব নিতে একাউন্ট খুলুন অথবা লগইন করুন।' : changing ? 'নিরাপত্তার জন্য বর্তমান পাসওয়ার্ড নিশ্চিত করে নতুন পাসওয়ার্ড দিন।' : user ? 'আপনি লগইন করেছেন।' : subtitle}</p>
       ${!supplier && !user ? `<a class="link supplier-register" href="#supplier">${icon('warehouse',18)}সরবরাহকারী হিসেবে নিবন্ধন করুন ${arrow}</a>` : ''}
     </div>
     <div class="panel auth">
-      ${user ? `<a class="btn" href="#favourites">${icon('heart',18)}পছন্দের তালিকা</a>
+      ${user ? changing ? `<form method="post" data-action="change-password">
+          <label class="field">বর্তমান পাসওয়ার্ড<input name="currentPassword" type="password" required maxlength="128"
+            autocomplete="current-password" placeholder="বর্তমান পাসওয়ার্ড লিখুন"></label>
+          <div class="password">
+            <label class="field">নতুন পাসওয়ার্ড<input name="newPassword" type="password" required maxlength="128"
+              autocomplete="new-password" placeholder="কমপক্ষে ৮টি অক্ষর" minlength="8"></label>
+            <button type="button" id="show-password">দেখান</button>
+          </div>
+          ${submit('পাসওয়ার্ড পরিবর্তন করুন')}
+          <p class="switch"><a class="link" href="#login">প্রোফাইলে ফিরুন</a></p>
+        </form>`
+        : `<a class="btn" href="#favourites">${icon('heart',18)}পছন্দের তালিকা</a>
         <a class="btn outline" href="#supplier">${icon('warehouse',18)}সরবরাহকারী প্রোফাইল</a>
+        <a class="btn outline" href="#login/password">${icon('shield',18)}পাসওয়ার্ড পরিবর্তন</a>
         <a class="btn outline" href="#categories">ক্যাটাগরি</a> <a class="btn outline" href="#community">কমিউনিটি</a>
         ${user.admin ? '<a class="btn" href="/admin">অ্যাডমিন প্যানেল</a>' : ''}
         <button id="logout" class="btn ghost">লগআউট</button>`

@@ -2,5 +2,7 @@
 .work/
 node_modules/
 *.log
+*.sqlite-wal
+*.sqlite-shm
 .env
 deploy/.env

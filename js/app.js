@@ -94,7 +94,7 @@ function render() {
     community:communityPage,
     caution:cautionPage,
     contact:() => contactPage(arg),
-    login:() => accountPage(arg === 'reset' ? 'reset' : arg === 'signup')
+    login:() => accountPage(['reset','signup','password'].includes(arg) ? arg : '')
   };
   const page = Object.hasOwn(pages,key) && (key !== 'product' || products[id]) ? key : 'home';
   const title = page === 'product' ? products[id] : titleFor[page] ||
@@ -245,7 +245,7 @@ document.addEventListener('click',event => {
   } else if (el.id === 'copy') {
     copySupportNumber();
   } else if (el.id === 'show-password') {
-    const input = $('[name=password]');
+    const input = $('[name=newPassword]') || $('[name=password]');
     input.type = input.type === 'password' ? 'text' : 'password';
     el.textContent = input.type === 'password' ? 'দেখান' : 'লুকান';
   } else if (el.id === 'logout') {
@@ -320,7 +320,10 @@ document.addEventListener('submit',async event => {
   response.classList.remove('error');
   try {
     const result = await api(action,values);
-    if (result.user) {
+    if (result.changed) {
+      form.reset();
+      response.textContent = 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে।';
+    } else if (result.user) {
       await loadFavourites(result.user);
       signalFavourites();
       if (currentPage==='supplier') return render();

@@ -149,7 +149,7 @@ In [দোকান ও উৎস](http://127.0.0.1:3000/admin#shops), open a na
 ## Storage and scope
 
 - The first migration preserves existing accounts and form submissions, and imports nine categories, 149 products, 115 location groups and 456 sourcing entries from the supplied Bangladesh Wholesale Directory. Entries may describe regions, suppliers or markets. The addresses, map destinations and phone numbers have not been independently verified. The support phone is used as the helpline. The donation number is separate.
-- The local database is `.data/enterprisers.sqlite`. Stop the server before copying it for a backup. Keep the entire `.data` folder private. The source archive excludes it.
+- The local database is `.data/enterprisers.sqlite` (configured in WAL mode for concurrent reads and writes). Use `npm run backup` for a live snapshot, or stop the server before copying the `.sqlite` file manually. Keep the entire `.data` folder private. The source archive excludes it.
 - Sessions last up to one day and are stored hashed in SQLite so they persist across server restarts. Passwords use salted scrypt hashes. Browser storage holds the selected language, guest favourites, product and search history, and checklist progress.
 - Review actions update local records. They do not send email or SMS, create memberships or publish private submissions. By default, the server listens on `127.0.0.1` for local use; use the hosting configs in `deploy/` to run behind HTTPS.
 

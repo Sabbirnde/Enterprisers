@@ -39,6 +39,7 @@ function transaction(db,callback) {
 export function openDatabase(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000');
+  if (file !== ':memory:') db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL');
   transaction(db,() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS users (
@@ -140,6 +141,12 @@ export function openDatabase(file) {
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE INDEX IF NOT EXISTS sessions_user ON sessions(userId)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS rate_limits (
+    key TEXT PRIMARY KEY,
+    count INTEGER NOT NULL,
+    until INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS rate_limits_until ON rate_limits(until)`);
   transaction(db,() => {
     for (const table of ['markets','shops']) {
       const existing = db.prepare(`PRAGMA table_info(${table})`).all();
@@ -419,6 +426,17 @@ export function consumePasswordReset(db,userId,code,salt,hash) {
   });
 }
 
+export function changeUserPassword(db,userId,salt,hash) {
+  return transaction(db,() => {
+    const user = db.prepare('SELECT active FROM users WHERE id=?').get(userId);
+    if (!user?.active) throw new InputError('আবার লগইন করুন।',401);
+    db.prepare('UPDATE users SET salt=?,password_hash=? WHERE id=?').run(salt,hash,userId);
+    db.prepare('DELETE FROM password_resets WHERE userId=?').run(userId);
+    db.prepare('DELETE FROM sessions WHERE userId=?').run(userId);
+    return true;
+  });
+}
+
 export function createSession(db,userId,expires) {
   const id = randomBytes(32).toString('hex');
   db.prepare('INSERT INTO sessions(token_hash,userId,expires) VALUES (?,?,?)').run(tokenHash(id),userId,expires);
@@ -443,6 +461,25 @@ export function deleteUserSessions(db,userId) {
 
 export function pruneSessions(db) {
   db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
+}
+
+export function hitRateLimit(db,key,limit = 8,windowMs = 60000) {
+  const now = Date.now();
+  const nextUntil = now + windowMs;
+  const row = db.prepare(`INSERT INTO rate_limits(key,count,until) VALUES (?,1,?)
+    ON CONFLICT(key) DO UPDATE SET
+      count = CASE WHEN until<=? THEN 1 ELSE count + 1 END,
+      until = CASE WHEN until<=? THEN ? ELSE until END
+    RETURNING count`).get(key,nextUntil,now,now,nextUntil);
+  return row.count <= limit;
+}
+
+export function clearRateLimit(db,key) {
+  db.prepare('DELETE FROM rate_limits WHERE key=?').run(key);
+}
+
+export function pruneRateLimits(db) {
+  db.prepare('DELETE FROM rate_limits WHERE until<=?').run(Date.now());
 }
 
 function review(db,id,body,kind) {

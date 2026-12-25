@@ -715,6 +715,7 @@ test('Online SQLite backup creates verified snapshots and prunes oldest beyond k
   const backupDir = join(data,'backups-test');
   const liveDb = openDatabase(file);
   try {
+    assert.equal(liveDb.prepare('PRAGMA journal_mode').get().journal_mode,'wal');
     const b1 = createBackup(liveDb,{backupDir,keep:2});
     const b2 = createBackup(liveDb,{backupDir,keep:2});
     const b3 = createBackup(liveDb,{backupDir,keep:2});
@@ -727,4 +728,81 @@ test('Online SQLite backup creates verified snapshots and prunes oldest beyond k
   } finally {
     liveDb.close();
   }
+});
+
+test('SQLite rate limiting persists across restarts and blocks by both contact and IP',async()=>{
+  const limitData = await mkdtemp(join(tmpdir(),'enterprisers-rl-'));
+  let child, rlOrigin;
+  const start = async () => {
+    child = spawn(process.execPath,['server.mjs'],{
+      cwd:new URL('../',import.meta.url),
+      env:{...process.env,PORT:'0',DEMO_DB:'',ENTERPRISERS_DATA:limitData,TRUST_PROXY:'1',RATE_LIMIT_CONTACT:'3',RATE_LIMIT_IP:'4'},
+      windowsHide:true,stdio:['ignore','pipe','pipe']
+    });
+    for await (const line of createInterface({input:child.stdout})) {
+      if (line.startsWith('Enterprisers running at ')) { rlOrigin = line.split(' ').at(-1); return; }
+    }
+    assert.fail('Rate limit test server failed to start');
+  };
+  const stopChild = async () => {
+    if (child?.exitCode == null && child?.pid) {
+      const closed = once(child,'exit');
+      child.kill();
+      await closed;
+    }
+  };
+  const attempt = (contact,ip) => fetch(rlOrigin+'/api/login',{
+    method:'POST',
+    headers:{'Content-Type':'application/json',Origin:rlOrigin,'X-Forwarded-For':ip},
+    body:JSON.stringify({contact,password:'wrong-password'})
+  });
+  try {
+    await start();
+    // 3 attempts for same contact across different IPs trigger contact limit.
+    assert.equal((await attempt('rl@example.test','198.51.100.1')).status,401);
+    assert.equal((await attempt('rl@example.test','198.51.100.2')).status,401);
+    assert.equal((await attempt('rl@example.test','198.51.100.3')).status,401);
+    assert.equal((await attempt('rl@example.test','198.51.100.4')).status,429);
+
+    // Rate limit state survives server restart.
+    await stopChild();
+    await start();
+    assert.equal((await attempt('rl@example.test','198.51.100.5')).status,429);
+
+    // 4 attempts from the same IP across distinct contacts trigger IP limit.
+    for (let i=1;i<=4;i++) {
+      assert.equal((await attempt(`spray${i}@example.test`,'203.0.113.10')).status,401);
+    }
+    assert.equal((await attempt('spray5@example.test','203.0.113.10')).status,429);
+    // Different IP can still attempt a fresh contact.
+    assert.equal((await attempt('spray5@example.test','203.0.113.11')).status,401);
+  } finally {
+    await stopChild();
+    await rm(limitData,{recursive:true,force:true});
+  }
+});
+
+test('Signed-in password change verifies current password, rotates caller session and signs out other sessions',async()=>{
+  const contact = 'changepw@example.test';
+  const s1 = (await call('signup','POST',{name:'Change PW',contact,password:'initial-pass-1',consent:'on'},'')).cookie;
+  const s2 = (await call('login','POST',{contact,password:'initial-pass-1'},'')).cookie;
+  const member = (await call('admin')).users.find(u=>u.contact===contact);
+  const reset = await call(`admin/users/${member.id}/reset-code`,'POST',{});
+
+  await call('change-password','POST',{currentPassword:'initial-pass-1',newPassword:'updated-pass-2'},'',401);
+  await call('change-password','POST',{currentPassword:'wrong-pass',newPassword:'updated-pass-2'},s1,403);
+  await call('change-password','POST',{currentPassword:'initial-pass-1',newPassword:'short'},s1,400);
+  await call('change-password','POST',{currentPassword:'initial-pass-1',newPassword:'initial-pass-1'},s1,400);
+
+  const changed = await call('change-password','POST',{currentPassword:'initial-pass-1',newPassword:'updated-pass-2'},s1);
+  assert.equal(changed.changed,true);
+  assert.ok(changed.cookie && changed.cookie !== s1);
+  // Caller's rotated cookie stays valid; old and secondary sessions are invalidated.
+  assert.equal((await call('session','GET',undefined,changed.cookie)).user.name,'Change PW');
+  assert.equal((await call('session','GET',undefined,s1)).user,null);
+  assert.equal((await call('session','GET',undefined,s2)).user,null);
+  // Outstanding reset code is cleared and old password no longer works.
+  await call('reset-password','POST',{contact,code:reset.code,password:'third-pass-3'},'',403);
+  await call('login','POST',{contact,password:'initial-pass-1'},'',401);
+  assert.equal((await call('login','POST',{contact,password:'updated-pass-2'},'')).user.name,'Change PW');
 });

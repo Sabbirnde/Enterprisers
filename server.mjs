@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { imageBodyLimit } from './images.mjs';
-import { openDatabase, listingImage, directory, dashboard, favourites, supplierProfile, submitSupplier, supplierPhoto, change, createPasswordReset, verifyPasswordReset, consumePasswordReset, createSession, readSession, deleteSession, deleteUserSessions, pruneSessions, InputError as BadInput } from './database.mjs';
+import { openDatabase, listingImage, directory, dashboard, favourites, supplierProfile, submitSupplier, supplierPhoto, change, createPasswordReset, verifyPasswordReset, consumePasswordReset, changeUserPassword, createSession, readSession, deleteSession, deleteUserSessions, pruneSessions, hitRateLimit, clearRateLimit, pruneRateLimits, InputError as BadInput } from './database.mjs';
 import { createBackup } from './backup.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -70,13 +70,29 @@ function checkSetup(code) {
     throw new BadInput('সেটআপ কোড সঠিক নয়।',403);
 }
 
-const attempts = new Map();
+const rawContactLimit = Number(process.env.RATE_LIMIT_CONTACT || 8);
+const contactLimit = Number.isInteger(rawContactLimit) && rawContactLimit >= 1 ? rawContactLimit : 8;
+const rawIpLimit = Number(process.env.RATE_LIMIT_IP || 40);
+const ipLimit = Number.isInteger(rawIpLimit) && rawIpLimit >= 1 ? rawIpLimit : 40;
+function clientIp(req) {
+  if (trustProxy) {
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+      String(req.headers['x-real-ip'] || '').trim();
+    if (forwarded && forwarded.length <= 64 && /^[0-9a-fA-F:.]+$/.test(forwarded)) return forwarded;
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+function allowAuthAttempt(req,contact) {
+  const byContact = hitRateLimit(db,`contact:${contact}`,contactLimit,60000);
+  const byIp = hitRateLimit(db,`ip:${clientIp(req)}`,ipLimit,60000);
+  return byContact && byIp;
+}
 const day = 86400000;
 pruneSessions(db);
+pruneRateLimits(db);
 setInterval(() => {
-  const now = Date.now();
   pruneSessions(db);
-  for (const [key, entry] of attempts) if (entry.until <= now) attempts.delete(key);
+  pruneRateLimits(db);
 }, 60000).unref();
 const backupHours = Number(process.env.BACKUP_INTERVAL_HOURS || 0);
 if (!memory && Number.isFinite(backupHours) && backupHours > 0) {
@@ -140,11 +156,7 @@ async function account(action, body, req, res, previousId) {
   const password = body.password;
   if (typeof password !== 'string' || password.length < 8 || password.length > 128)
     throw new BadInput('পাসওয়ার্ড ৮ থেকে ১২৮ অক্ষরের হতে হবে।');
-  const now = Date.now();
-  const entry = attempts.get(contact);
-  const hits = entry && entry.until > now ? entry : { count:0, until:now + 60000 };
-  attempts.set(contact,hits);
-  if (++hits.count > 8) return reply(res,429,{error:'এক মিনিট পরে আবার চেষ্টা করুন।'});
+  if (!allowAuthAttempt(req,contact)) return reply(res,429,{error:'এক মিনিট পরে আবার চেষ্টা করুন।'});
 
   const existing = db.prepare('SELECT * FROM users WHERE contact=?').get(contact);
   const salt = existing?.salt ?? randomBytes(16);
@@ -170,7 +182,7 @@ async function account(action, body, req, res, previousId) {
       return reply(res,403,{error:'এই একাউন্টে প্রবেশের অনুমতি নেই।'});
     userId = existing.id;
   }
-  attempts.delete(contact);
+  clearRateLimit(db,`contact:${contact}`);
   deleteSession(db,previousId);
   const id = createSession(db,userId,Date.now() + day);
   const user = publicUser(currentUser(id));
@@ -184,11 +196,7 @@ async function resetPassword(body, req, res, previousId) {
   const password = body.password;
   if (typeof password !== 'string' || password.length < 8 || password.length > 128)
     throw new BadInput('পাসওয়ার্ড ৮ থেকে ১২৮ অক্ষরের হতে হবে।');
-  const now = Date.now();
-  const entry = attempts.get(contact);
-  const hits = entry && entry.until > now ? entry : { count:0, until:now + 60000 };
-  attempts.set(contact,hits);
-  if (++hits.count > 8) return reply(res,429,{error:'এক মিনিট পরে আবার চেষ্টা করুন।'});
+  if (!allowAuthAttempt(req,contact)) return reply(res,429,{error:'এক মিনিট পরে আবার চেষ্টা করুন।'});
 
   const existing = db.prepare('SELECT id,active FROM users WHERE contact=?').get(contact);
   const salt = randomBytes(16);
@@ -196,11 +204,37 @@ async function resetPassword(body, req, res, previousId) {
   if (!existing?.active || !verifyPasswordReset(db,existing.id,code))
     return reply(res,403,{error:'রিসেট কোড সঠিক নয় বা মেয়াদ শেষ হয়েছে।'});
   consumePasswordReset(db,existing.id,code,salt,hash);
-  attempts.delete(contact);
+  clearRateLimit(db,`contact:${contact}`);
   deleteSession(db,previousId);
   deleteUserSessions(db,existing.id);
   res.setHeader('Set-Cookie',sessionCookie('',0,isSecure(req)));
   reply(res,200,{reset:true});
+}
+
+async function changePassword(body, req, res, sid) {
+  const sessionUser = currentUser(sid);
+  if (!sessionUser) return reply(res,401,{error:'আবার লগইন করুন।'});
+  const currentPassword = body.currentPassword;
+  const newPassword = body.newPassword;
+  if (typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 128)
+    throw new BadInput('বর্তমান পাসওয়ার্ড লিখুন।');
+  if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128)
+    throw new BadInput('পাসওয়ার্ড ৮ থেকে ১২৮ অক্ষরের হতে হবে।');
+  const existing = db.prepare('SELECT id,contact,salt,password_hash,active FROM users WHERE id=?').get(sessionUser.id);
+  if (!existing?.active) return reply(res,401,{error:'আবার লগইন করুন।'});
+  if (!allowAuthAttempt(req,existing.contact)) return reply(res,429,{error:'এক মিনিট পরে আবার চেষ্টা করুন।'});
+  const currentHash = await derive(currentPassword,existing.salt,64,{N:32768,r:8,p:3,maxmem:67108864});
+  if (!timingSafeEqual(existing.password_hash,currentHash))
+    return reply(res,403,{error:'বর্তমান পাসওয়ার্ড সঠিক নয়।'});
+  if (newPassword === currentPassword)
+    throw new BadInput('নতুন পাসওয়ার্ড বর্তমান পাসওয়ার্ডের চেয়ে আলাদা হতে হবে।');
+  const salt = randomBytes(16);
+  const hash = await derive(newPassword,salt,64,{N:32768,r:8,p:3,maxmem:67108864});
+  changeUserPassword(db,existing.id,salt,hash);
+  clearRateLimit(db,`contact:${existing.contact}`);
+  const newSid = createSession(db,existing.id,Date.now() + day);
+  res.setHeader('Set-Cookie',sessionCookie(newSid,86400,isSecure(req)));
+  reply(res,200,{changed:true,user:publicUser(currentUser(newSid))});
 }
 
 function saveSubmission(kind, body, res) {
@@ -302,6 +336,7 @@ async function api(req,res,action) {
   }
   if (['login','signup','setup','admin-login'].includes(action)) return account(action,body,req,res,sid);
   if (action === 'reset-password') return resetPassword(body,req,res,sid);
+  if (action === 'change-password') return changePassword(body,req,res,sid);
   if (action === 'contact' || action === 'community') return saveSubmission(action,body,res);
   return reply(res,404,{error:'Not found'});
 }
