@@ -66,22 +66,21 @@ Type in the homepage or directory search box for up to six suggestions. Use the 
 
 The home and search pages show the last eight distinct products viewed in this browser. Opening a product moves it to the front. Choose **Clear list** to remove the history. Recent search selections have a separate clear control.
 
-## Register and manage a supplier profile
+## Publish and manage a supplier profile
 
-1. Open [Supplier profile](http://127.0.0.1:3000/#supplier). Create a personal account or sign in with an existing member account. Each account can manage one shop. Admins use a separate personal account to apply.
-2. To register a new shop, enter its name, phone number, market, address and products. You can include a Google Maps link, description and photo. Select **Submit for review**.
-3. If the shop already appears in the directory, open its details and select **Manage this shop**. Explain your role and how the administrator can verify ownership. Use the registered shop's contact details for verification. Keep passwords and identity document numbers out of the form.
-4. Return to **Profile → Supplier profile** to check progress. You can update or withdraw a request. If the administrator asks for changes, read the feedback, revise the details and submit again.
-5. After approval, use the same page to edit your shop. Your current listing and photo remain unchanged during review. An administrator must approve each update. The site displays feedback in your account and sends no automatic email or SMS.
+1. Open [Supplier profile](http://127.0.0.1:3000/#supplier). Sign in or create an account. Any signed-in user can publish one shop.
+2. Enter the shop name, phone number, address, market and products. Add a description, Google Maps link and shop photo if you have them.
+3. Confirm you represent the shop and select **Publish shop**. The listing and photo appear in the public directory immediately. Select **View shop** to see the result.
+4. Return to **Profile → Supplier profile**, edit the details or replace the photo and choose **Save changes**. The changes go live without admin approval. If you have a draft from a previous version, open it and publish it yourself.
 
-## Review supplier requests
+## Access to existing shops
 
-Open [Supplier requests](http://127.0.0.1:3000/admin#suppliers) as an administrator. Check applicant details, the proposed listing, photo and any potential duplicates. Confirm an existing shop's ownership independently before granting access. The site does not verify control of a signup phone number or email address.
+If someone has already listed your shop, open its details and select **Manage this shop**. Explain how the administrator can confirm your role. Keep passwords and identity document numbers out of the form. Only an ownership transfer requires confirmation. After gaining access you can edit the listing directly.
 
-- Approving a new shop publishes it. Approving a claim links the existing listing without changing it. Neither action awards a verified badge.
-- To request corrections, select **Request changes** and give feedback the applicant can read. Superseded or withdrawn submissions cannot be approved.
-- Approving edits keeps the shop's publication setting. Changing the name, phone, address, market or map link clears the verification date. Moving the shop or changing the map link clears the previous coordinates.
-- **Revoke access** removes the account's management permissions and pending proposal while keeping the shop in the directory. Deleting the shop also removes the associated profile.
+Administrators can see linked accounts and ownership requests in [Suppliers](http://127.0.0.1:3000/admin#suppliers). Check ownership independently before granting access. You can request clarification or revoke management access while keeping the shop listed.
+
+- New shops start without a verified badge. Changing the name, phone, address, market or map link clears the verification date. Moving the shop or changing its map link clears the previous coordinates.
+- An administrator can hide a listing. Its supplier can keep editing the details while the listing stays hidden.
 
 ## Create the first administrator
 
@@ -103,7 +102,7 @@ Public sign-ups create member accounts. To give an existing member admin access,
 | দোকান | Select a market and one or more products. Add the shop name, address, phone number, Google Maps link, notes and last verification date. |
 | তথ্যের মান | Find missing phone numbers, addresses and map links. Compare flagged destinations, edit listings and export results. |
 | ব্যবহারকারী | Edit names, change roles, suspend or reactivate accounts. A change to another account signs it out. |
-| সরবরাহকারীর আবেদন | Approve new shops, review ownership requests and profile changes, return feedback or revoke access. |
+| সরবরাহকারীরা | View supplier accounts, confirm shop ownership, request clarification or revoke access. |
 | কমিউনিটির আবেদন | Review details, record private notes and approve or reject an application. |
 | যোগাযোগের বার্তা | Read enquiries, record notes and mark messages read or resolved. |
 | সাইট সেটিংস | Update the site name, homepage text, contact information and donation number. Clear the donation number to hide the support section. |
@@ -184,7 +183,7 @@ node --test test/admin.test.mjs test/site.test.mjs
 - `js/supplier-geo.js` handles map coordinates, distance and Google Maps destinations. `js/nearby.js` handles the embedded maps and nearby results.
 - `js/quality.js` checks live listing fields and map destinations. `js/admin-quality.js` handles filtering, comparisons and CSV export for administrators.
 - `js/duplicates.js` contains the matching rules shared by the server and shop editor. `js/admin-duplicates.js` renders the review list and warnings.
-- `js/supplier.js` manages registration and supplier edits. `js/admin-suppliers.js` renders the review form.
+- `js/supplier.js` manages registration and supplier edits. `js/admin-suppliers.js` handles ownership requests and access management.
 - `js/admin-photos.js` handles file selection and preview. `images.mjs` prepares the display image and thumbnail.
 - `server.mjs` serves pages and authenticates API requests.
 - `database.mjs` defines migrations, validation, public visibility and admin operations.
@@ -193,7 +192,7 @@ node --test test/admin.test.mjs test/site.test.mjs
 - `js/favourites.js` manages guest storage, account saves and the personal list. The authenticated `/api/favourites` endpoint reads and updates the current user's list.
 - `js/browse.js` handles autocomplete and recently viewed products. `js/language.js`, `js/admin-en.js` and `js/catalog-en.js` contain the interface translations and English lookup labels. Update the matching name in `js/catalog-en.js` when changing an imported Bengali name.
 - `assets/fonts/LICENSE.txt` contains the supplied font notices.
-- `preview/` includes desktop and mobile screenshots of the homepage, advanced search, shop details, favourites, interactive maps, the photo editor, supplier registration and review, the data quality report and dashboard.
+- `preview/` includes desktop and mobile screenshots of the homepage, advanced search, shop details, favourites, interactive maps, the photo editor, supplier publishing and ownership requests, the data quality report and dashboard.
 
 ## Source data
 

@@ -111,7 +111,7 @@ function render() {
   currentPage = page;
   setActiveTab(page === 'product' || key === 'categories' ? 'categories' : page);
   if (page === 'home' && !keepHome) $('#how .swipe').addEventListener('scroll',updateDots);
-  if (page === 'supplier' && user && !user.admin) loadSupplier(new URLSearchParams(query));
+  if (page === 'supplier' && user) loadSupplier(new URLSearchParams(query));
   if (page === 'caution') updateProgress();
   if (page === 'map') initMapPage(new URLSearchParams(query));
   if (page === 'shop' && listing) inlineMap({near:id});

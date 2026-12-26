@@ -18,7 +18,7 @@
 .supplier-tip .link {margin-top:6px}
 .supplier-actions {display:flex;align-items:start;flex-direction:column;gap:12px}
 .supplier-actions [data-discard-supplier] {color:var(--red)}
-.supplier-back {margin-top:24px;color:var(--grey)}
+.supplier-back {display:flex;width:fit-content;margin-top:24px;color:var(--grey)}
 .supplier-target {padding:20px;background:var(--wash);border:var(--rule);border-radius:12px;margin-top:20px}
 .supplier-target .link {margin-top:8px}
 .supplier .panel > .btn,.supplier-note {margin-top:14px}
@@ -52,4 +52,7 @@
 @media (max-width:620px) {
   .supplier-options,.supplier .panel .two {grid-template-columns:minmax(0,1fr)}
   .supplier .panel {padding:20px 16px}
+}
+@media (max-width:360px) {
+  .topbar:has(+ .supplier) .page-name {font-size:16px;white-space:normal;line-height:1.15}
 }

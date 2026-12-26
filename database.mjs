@@ -116,7 +116,7 @@ export function openDatabase(file) {
     full BLOB NOT NULL, thumb BLOB NOT NULL,
     CHECK((shopId IS NULL) <> (productId IS NULL))
   )`);
-  // A supplier owns a shop only after review. Pending drafts never enter the directory.
+  // A new listing belongs to its creator. Claims on existing shops require a separate ownership check.
   db.exec(`CREATE TABLE IF NOT EXISTS suppliers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     userId INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -288,7 +288,9 @@ export function dashboard(db,adminId) {
   data.users = db.prepare('SELECT id,name,contact,role,active FROM users ORDER BY id DESC').all();
   data.suppliers = db.prepare(`SELECT s.id,s.userId,s.shopId,s.status,s.draft,s.feedback,s.photoMode,
     s.updated AS created,s.revision,u.name,u.contact,u.active FROM suppliers s JOIN users u ON s.userId=u.id
-    ORDER BY s.status='new' DESC,s.updated DESC,s.id DESC`).all().map(r => ({...r,draft:JSON.parse(r.draft)}));
+    WHERE s.shopId IS NOT NULL OR json_extract(s.draft,'$.claimId') IS NOT NULL
+    ORDER BY s.status='new' DESC,s.updated DESC,s.id DESC`).all().map(r => r.shopId==null ?
+      {...r,draft:JSON.parse(r.draft)} : {...r,status:r.active ? 'active' : 'inactive',draft:null,feedback:''});
   data.submissions = db.prepare('SELECT * FROM submissions ORDER BY id DESC').all();
   return data;
 }
@@ -560,7 +562,7 @@ const supplierFields = ['name','marketId','phone','address','note','mapUrl','pro
 const editableShop = row => Object.fromEntries(supplierFields.map(key=>[key,row[key]]));
 const staleRequest = () => { throw new InputError('তথ্য বদলেছে। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।',409); };
 
-function supplierDraft(body,visible) {
+function validateSupplierShop(body,visible) {
   const draft = editableShop(listing('shops',{...editableShop(body),published:true,verified:''}));
   if (!draft.phone || !draft.address)
     throw new InputError('দোকানের ফোন নম্বর ও ঠিকানা দিন।');
@@ -606,46 +608,49 @@ export function submitSupplier(db,userId,body) {
     if (body.discard===true) {
       if (!row || row.status==='approved') staleRequest();
       if (row.shopId==null) db.prepare('DELETE FROM suppliers WHERE id=?').run(row.id);
-      else finishReview(db,row.id,row.shopId);
+      else linkSupplierShop(db,row.id,row.shopId);
       return;
     }
     if (body.authorised!==true) throw new InputError('দোকানের পক্ষে তথ্য দেওয়ার অনুমতি নিশ্চিত করুন।');
     const visible = directory(db);
-    let draft;
+    const id = row?.id ?? db.prepare("INSERT INTO suppliers(userId,status) VALUES (?,'new')").run(userId).lastInsertRowid;
     if (body.claimId!=null) {
       if (row?.shopId!=null) throw new InputError('একটি একাউন্ট থেকে একটি দোকান পরিচালনা করা যায়।',409);
       const shop = claimTarget(db,visible,body.claimId);
-      draft = {claimId:shop.id,name:shop.name,reason:text(body.reason,800,true)};
-    } else {
-      draft = supplierDraft(body,visible);
+      const claim = {claimId:shop.id,name:shop.name,reason:text(body.reason,800,true)};
+      db.prepare(`UPDATE suppliers SET draft=?,status='new',feedback='',photoMode='keep',full=NULL,thumb=NULL,
+        revision=lower(hex(randomblob(12))),updated=CURRENT_TIMESTAMP WHERE id=?`).run(JSON.stringify(claim),id);
+      return;
     }
-    const id = row?.id ?? db.prepare("INSERT INTO suppliers(userId,status) VALUES (?,'new')").run(userId).lastInsertRowid;
-    db.prepare(`UPDATE suppliers SET draft=?,status='new',feedback='',revision=lower(hex(randomblob(12))),
-      updated=CURRENT_TIMESTAMP WHERE id=?`).run(JSON.stringify(draft),id);
-    if (draft.claimId!=null || body.photo===null) {
-      db.prepare('UPDATE suppliers SET photoMode=?,full=NULL,thumb=NULL WHERE id=?')
-        .run(draft.claimId!=null ? 'keep' : 'remove',id);
-    } else if (Object.hasOwn(body,'photo')) {
-      const image = encodePhoto(body.photo);
-      if (!image) throw new InputError('ছবিটি সঠিক নয়। অন্য ছবি বেছে নিন।');
-      db.prepare("UPDATE suppliers SET photoMode='replace',full=?,thumb=? WHERE id=?").run(image.full,image.thumb,id);
+
+    // The session's existing association is the only source of the shop ID.
+    const values = validateSupplierShop(body,visible);
+    const shopId = saveSupplierShop(db,row?.shopId ?? null,values);
+    if (Object.hasOwn(body,'photo')) {
+      writePhoto(db,'shopId',shopId,body.photo);
+    } else if (row && row.photoMode!=='keep') {
+      // Preserve a photo staged before immediate publishing was enabled.
+      const image = row.photoMode==='replace' ? db.prepare('SELECT full,thumb FROM suppliers WHERE id=?').get(id) : null;
+      storeImage(db,'shopId',shopId,image);
     }
+    linkSupplierShop(db,id,shopId);
   });
 }
 
-function finishReview(db,id,shopId) {
+function linkSupplierShop(db,id,shopId) {
   db.prepare(`UPDATE suppliers SET status='approved',shopId=?,draft=NULL,feedback='',photoMode='keep',
     full=NULL,thumb=NULL,revision=lower(hex(randomblob(12))),updated=CURRENT_TIMESTAMP WHERE id=?`).run(shopId,id);
 }
 
 function reviewSupplier(db,adminId,id,body) {
   const row = db.prepare(`SELECT s.*,u.active FROM suppliers s JOIN users u ON u.id=s.userId WHERE s.id=?`).get(id);
-  if (!row || row.revision!==body.revision || row.userId===adminId) staleRequest();
+  if (!row || row.revision!==body.revision) staleRequest();
   if (body.status==='revoke' && row.shopId!=null) {
     db.prepare('DELETE FROM suppliers WHERE id=?').run(id);
     return;
   }
-  if (row.status!=='new') staleRequest();
+  const draft = JSON.parse(row.draft);
+  if (row.userId===adminId || row.status!=='new' || draft?.claimId==null || row.shopId!=null) staleRequest();
   if (body.status==='rejected') {
     const feedback = text(body.feedback,800,true);
     db.prepare(`UPDATE suppliers SET status='rejected',feedback=?,revision=lower(hex(randomblob(12))),
@@ -653,18 +658,14 @@ function reviewSupplier(db,adminId,id,body) {
     return;
   }
   if (body.status!=='approved' || !row.active) throw new InputError('সঠিক অবস্থা বেছে নিন।');
-  const draft = JSON.parse(row.draft);
-  const visible = directory(db);
-  if (draft.claimId!=null) {
-    if (body.confirmOwner!==true || row.shopId!=null)
-      throw new InputError('দোকানের মালিকানা নিশ্চিত করুন।');
-    const target = claimTarget(db,visible,draft.claimId);
-    finishReview(db,id,target.id);
-    return;
-  }
-  const values = supplierDraft(draft,visible);
-  const previous = row.shopId==null ? null : db.prepare('SELECT * FROM shops WHERE id=?').get(row.shopId);
-  // Publishing, map pins and verification remain administrator decisions.
+  if (body.confirmOwner!==true) throw new InputError('দোকানের মালিকানা নিশ্চিত করুন।');
+  const target = claimTarget(db,directory(db),draft.claimId);
+  linkSupplierShop(db,id,target.id);
+}
+
+function saveSupplierShop(db,shopId,values) {
+  const previous = shopId==null ? null : db.prepare('SELECT * FROM shops WHERE id=?').get(shopId);
+  // A supplier cannot undo moderation or grant a verified badge.
   values.published = previous ? !!previous.published : true;
   values.verified = '';
   if (previous) {
@@ -673,7 +674,5 @@ function reviewSupplier(db,adminId,id,body) {
     if (moved) Object.assign(values,{latitude:null,longitude:null});
     if (!moved && values.name===previous.name && values.phone===previous.phone) values.verified=previous.verified;
   }
-  const shopId = writeRow(db,'shops',values,row.shopId);
-  if (row.photoMode!=='keep') storeImage(db,'shopId',shopId,row.photoMode==='replace' ? row : null);
-  finishReview(db,id,shopId);
+  return writeRow(db,'shops',values,shopId);
 }

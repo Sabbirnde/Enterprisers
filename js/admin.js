@@ -27,7 +27,7 @@ const sections = {
   quality:['তথ্যের মান','chart'],
   duplicates:['ডুপ্লিকেট যাচাই','copy'],
   users:['ব্যবহারকারী','people'],
-  suppliers:['সরবরাহকারীর আবেদন','warehouse'],
+  suppliers:['সরবরাহকারীরা','warehouse'],
   community:['কমিউনিটির আবেদন','inbox'],
   contact:['যোগাযোগের বার্তা','mail'],
   settings:['সাইট সেটিংস','settings']
@@ -36,7 +36,7 @@ const roles = ['ছোট ও মাঝারি উদ্যোক্তা','�
 const topics = ['সাধারণ প্রশ্ন','ভুল তথ্য জানান','নতুন ঠিকানা পাঠান','অন্য কিছু'];
 const statusText = {new:'নতুন',approved:'অনুমোদিত',rejected:'প্রত্যাখ্যাত',read:'পঠিত',resolved:'সমাধান হয়েছে',
   published:'প্রকাশিত',hidden:'অপ্রকাশিত',active:'সক্রিয়',inactive:'স্থগিত',admin:'অ্যাডমিন',member:'সদস্য'};
-const workflows = {suppliers:['new','approved','rejected'],community:['new','approved','rejected'],contact:['new','read','resolved']};
+const workflows = {suppliers:['new','active','inactive','rejected'],community:['new','approved','rejected'],contact:['new','read','resolved']};
 const e = escapeHTML;
 let state,section,query='',filter='',page=1,timeout;
 const perPage = 10;
@@ -169,7 +169,7 @@ function overview() {
     .sort((a,b) => b.n-a.n).slice(0,6);
   const visible = key => bn(state[key].filter(r => r.published).length);
   const awaiting = pending('suppliers') + pending('community') + pending('contact');
-  const latest = [...state.submissions,...state.suppliers.map(r=>({...r,kind:'suppliers'}))].sort((a,b)=>b.created.localeCompare(a.created));
+  const latest = [...state.submissions,...state.suppliers.filter(r=>r.draft?.claimId!=null).map(r=>({...r,kind:'suppliers'}))].sort((a,b)=>b.created.localeCompare(a.created));
   return `${heading('ড্যাশবোর্ড',date()+' · ডিরেক্টরির বর্তমান অবস্থা',addBtn('products'))}
     <div class="metrics">
       ${summaryCard('products',state.products.length,bn(state.categories.length)+'টি ক্যাটাগরিতে')}
@@ -186,7 +186,7 @@ function overview() {
       </section>
       <section class="box card inbox-box"><header class="between"><h2>ইনবক্স</h2><span class="total-new">${bn(awaiting)}টি নতুন</span></header>
         ${renderList(['suppliers','community','contact'],key => `<a class="between inbox-link" href="#${key}">
-          <span class="row">${icon(sections[key][1],19)}${sections[key][0]}</span><b>${bn(pending(key))} ${next}</b></a>`)}
+          <span class="row">${icon(sections[key][1],19)}${key==='suppliers' ? 'মালিকানার আবেদন' : sections[key][0]}</span><b>${bn(pending(key))} ${next}</b></a>`)}
         ${latest.length ? renderList(latest.slice(0,2),r => `<button class="between compact" data-edit="${r.kind}" data-id="${r.id}"><strong translate="no">${e(r.name)}</strong>${badge(r.status)}</button>`)
           : `<div class="empty-inbox">${icon('inbox',30)}<b>ইনবক্স খালি</b><small>নতুন আবেদন ও বার্তা এখানে দেখাবে।</small></div>`}
       </section>

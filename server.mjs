@@ -270,11 +270,10 @@ async function api(req,res,action) {
   if (action==='supplier' && ['GET','POST'].includes(req.method)) {
     const user = currentUser(sid);
     if (!user) return reply(res,401,{error:'আবার লগইন করুন।'});
-    if (user.role!=='member') return reply(res,403,{error:'সরবরাহকারী হিসেবে ব্যক্তিগত একাউন্ট ব্যবহার করুন।'});
     if (req.method==='POST') {
       const body = await parseBody(req,imageBodyLimit);
       const live = currentUser(sid);
-      if (live?.id!==user.id || live.role!=='member') return reply(res,401,{error:'আবার লগইন করুন।'});
+      if (live?.id!==user.id) return reply(res,401,{error:'আবার লগইন করুন।'});
       submitSupplier(db,live.id,body);
     }
     return reply(res,200,supplierProfile(db,user.id));

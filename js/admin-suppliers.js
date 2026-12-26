@@ -1,9 +1,7 @@
 'use strict';
 
 function supplierKind(row) {
-  if (row.draft?.claimId!=null) return 'মালিকানার আবেদন';
-  if (row.shopId==null) return 'নতুন দোকান';
-  return row.draft ? 'তথ্য পরিবর্তন' : 'দোকান পরিচালনা';
+  return row.draft?.claimId!=null ? 'মালিকানার আবেদন' : 'দোকান পরিচালনা';
 }
 
 function supplierReview(row) {
@@ -20,29 +18,17 @@ function supplierReview(row) {
     ${/^https:\/\//.test(shop.mapUrl) ? `<a href="${e(shop.mapUrl)}" class="link" target="_blank" rel="noopener">গুগল ম্যাপ ${icon('external',14)}</a>` : ''}
   </section>`;
   const options = [];
-  if (row.status==='new') {
-    if (row.active) options.push(['approved',claim ? 'পরিচালনার অনুমতি দিন' : shopId==null ? 'অনুমোদন ও প্রকাশ করুন' : 'পরিবর্তন অনুমোদন করুন']);
+  if (claim && row.status==='new') {
+    if (row.active) options.push(['approved','পরিচালনার অনুমতি দিন']);
     options.push(['rejected','সংশোধনের জন্য ফেরত দিন']);
   }
   if (shopId!=null) options.push(['revoke','পরিচালনার অনুমতি বাতিল করুন']);
-  const url = `/api/supplier-photo/${row.id}/${revision}`;
-  const photo = row.photoMode==='replace' ? `<a href="${url}" target="_blank" rel="noopener"><img src="${url}/thumb" alt="দোকানের ছবি"></a>` :
-    row.photoMode==='remove' ? '<p>ছবি সরানো হবে</p>' : '';
-  const identity = draft && !claim && listingDuplicates.identity({...draft,id:shopId});
-  const similar = !identity ? [] : state.shops.filter(shop => {
-    if (shop.id===shopId) return false;
-    const pair = listingDuplicates.compare(identity,listingDuplicates.identity(shop));
-    return pair && pair.level!=='location';
-  });
   return `<input type="hidden" name="revision" value="${revision}">
     <div class="between"><b>${supplierKind(row)}</b>${badge(row.status)}</div>
     <div class="info" translate="no">${e(row.name)} · ${e(row.contact)}</div>
     ${current ? `<h3 class="review-heading">বর্তমান তথ্য</h3>${details(current,listingThumb(current))}` : ''}
     ${claim ? `<h3 class="review-heading">দোকানের সঙ্গে সম্পর্ক</h3><p translate="no">${e(draft.reason)}</p>
-      <p class="hint">তালিকায় থাকা নম্বরে যোগাযোগ করে মালিকানা নিশ্চিত করুন।</p>` :
-      draft ? `<h3 class="review-heading">প্রস্তাবিত তথ্য</h3>${details(draft,photo)}` : ''}
-    ${similar.length ? `<div class="info"><b>সম্ভাব্য ডুপ্লিকেট</b>
-      ${renderList(similar.slice(0,6),s=>`<p>#${bn(s.id)} · ${e(s.name)} · ${e(s.phone)}</p>`)}</div>` : ''}
+      <p class="hint">তালিকায় থাকা নম্বরে যোগাযোগ করে মালিকানা নিশ্চিত করুন।</p>` : ''}
     ${row.feedback ? `<div class="info" translate="no">${e(row.feedback)}</div>` : ''}
     ${options.length ? select('status','সিদ্ধান্ত',null,options) : ''}
     ${claim ? `<div hidden data-confirm-owner>${check('confirmOwner','দোকানের মালিকানা নিশ্চিত করেছি',false)}</div>` : ''}

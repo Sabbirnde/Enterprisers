@@ -3,17 +3,14 @@
 const supplierPerks = [
   {title:'দোকানের পরিচিতি',text:'নাম, ঠিকানা, পণ্য ও ছবি দিয়ে আপনার দোকান পরিচিত করুন।'},
   {title:'আগে থেকেই তালিকায় আছে?',text:'দোকানের পেজ থেকে পরিচালনার আবেদন করুন।'},
-  {title:'অ্যাডমিনের পর্যালোচনা',text:'অনুমোদনের পর আপনার তথ্য ডিরেক্টরিতে দেখা যাবে।'}
+  {title:'সরাসরি প্রকাশ',text:'দোকানের তথ্য ও ছবি প্রকাশ করলেই সবাই দেখতে পাবেন।'}
 ];
 
 function supplierPage(mode) {
-  if (!user) return accountPage(mode!=='login',true);
+  if (!user) return accountPage(mode==='login' ? 'login' : 'signup',true);
   return `<div class="wrap supplier-wrap">
     ${crumbs('সরবরাহকারী প্রোফাইল','<a href="#login">প্রোফাইল</a> › ')}
-    <div id="supplier-workspace">${user.admin ? `<section class="panel">
-      <h1>সরবরাহকারী প্রোফাইল</h1><p>সরবরাহকারী হিসেবে ব্যক্তিগত একাউন্ট ব্যবহার করুন।</p>
-      <a href="/admin#suppliers" class="btn">সরবরাহকারীর আবেদন ${arrow}</a></section>` :
-      '<p role="status">তথ্য আনা হচ্ছে…</p>'}</div></div>`;
+    <div id="supplier-workspace"><p role="status">তথ্য আনা হচ্ছে…</p></div></div>`;
 }
 
 function supplierDetails(row) {
@@ -60,20 +57,25 @@ function supplierClaim(id,draft) {
 function supplierView(profile,claimId) {
   const {shop,shopId,status,draft,visible,feedback} = profile;
   const claim = claimId!=null;
-  const heading = draft ? 'আবেদন সম্পাদনা' : claim ? 'দোকান পরিচালনার আবেদন' : shop ? 'দোকানের তথ্য সম্পাদনা' : 'নতুন দোকান যোগ করুন';
-  const labels = {start:'নিবন্ধন',new:'পর্যালোচনাধীন',rejected:'সংশোধন প্রয়োজন',approved:'অনুমোদিত'};
-  const help = shop ? 'অনুমোদনের আগে বর্তমান তথ্য অপরিবর্তিত থাকবে।' :
-    claim ? 'মালিকানা নিশ্চিত হলে দোকানের তথ্য সম্পাদনা করতে পারবেন।' :
-    'অনুমোদনের পর আপনার তথ্য ডিরেক্টরিতে দেখা যাবে।';
+  const heading = claim ? (draft ? 'আবেদন সম্পাদনা' : 'দোকান পরিচালনার আবেদন') :
+    shop ? 'দোকানের তথ্য সম্পাদনা' : 'নতুন দোকান যোগ করুন';
+  const state = claim ? status : draft ? 'draft' : shop ? (visible ? 'published' : 'hidden') : 'start';
+  const labels = {start:'নিবন্ধন',new:'মালিকানার আবেদন পাঠানো হয়েছে',rejected:'সংশোধন প্রয়োজন',
+    published:'প্রকাশিত',hidden:'বর্তমানে অপ্রকাশিত',draft:'খসড়া'};
+  const help = claim ? 'মালিকানা নিশ্চিত হলে দোকানের তথ্য সম্পাদনা করতে পারবেন।' :
+    !shop ? 'দোকানের তথ্য ও ছবি প্রকাশ করলেই সবাই দেখতে পাবেন।' :
+    visible ? 'সংরক্ষণ করলেই পরিবর্তনগুলো সবাই দেখতে পাবেন।' : 'দোকানটি অপ্রকাশিত। তথ্য হালনাগাদ করতে পারবেন।';
+  const action = claim ? (draft ? 'আবেদন হালনাগাদ করুন' : 'পরিচালনার আবেদন পাঠান') :
+    shop ? 'পরিবর্তন সংরক্ষণ করুন' : 'দোকান প্রকাশ করুন';
   return `<div class="supplier-layout">
     <aside>
       <span class="eyebrow">সরবরাহকারী প্রোফাইল</span>
       <h1>${escapeHTML(shop?.name || draft?.name || user.name)}</h1>
-      <div class="supplier-state ${status}">${icon(status==='approved'?'check':status==='rejected'?'warning':'clock',16)}${labels[status]}</div>
+      <div class="supplier-state ${state}">${icon(state==='published'?'check':state==='rejected'?'warning':claim?'clock':'warehouse',16)}${labels[state]}</div>
       ${feedback ? `<div class="supplier-feedback"><b>অ্যাডমিনের মন্তব্য</b><p translate="no">${escapeHTML(feedback)}</p></div>` : ''}
       <p>${help}</p>
       ${profile.otherShop ? '<p class="supplier-feedback">একটি একাউন্ট থেকে একটি দোকান পরিচালনা করা যায়।</p>' : ''}
-      ${shop ? visible ? `<a class="link" href="#shop/${shopId}">দোকান দেখুন ${arrow}</a>` : '<p>বর্তমানে অপ্রকাশিত</p>' : ''}
+      ${visible ? `<a class="link" href="#shop/${shopId}">দোকান দেখুন ${arrow}</a>` : ''}
       ${draft ? `<div class="supplier-actions">
         <button class="link" type="button" data-refresh-supplier>${icon('clock',16)}অবস্থা দেখুন</button>
         <button class="link" type="button" data-discard-supplier>আবেদন প্রত্যাহার করুন</button>
@@ -89,7 +91,7 @@ function supplierView(profile,claimId) {
       <h2>${heading}</h2>
       ${claim ? supplierClaim(claimId,draft) : supplierDetails(draft || shop || {})}
       <label class="consent"><input type="checkbox" name="authorised" required>আমি এই দোকানের পক্ষে তথ্য দেওয়ার অনুমতি পেয়েছি।</label>
-      ${submit(draft ? 'আবেদন হালনাগাদ করুন' : 'পর্যালোচনার জন্য পাঠান')}
+      ${submit(action)}
     </form></div>`;
 }
 
@@ -148,11 +150,25 @@ async function loadSupplier(params) {
       if (photo) photo.disabled = true;
       response.textContent = 'অপেক্ষা করুন…';
       try {
-        await api('supplier',body);
+        const saved = await api('supplier',body);
+        const updated = !discarding && claimId==null;
+        if (updated) {
+          try { localStorage.setItem('enterprisers-updated',String(Date.now())); } catch { /* Private browsing */ }
+        }
         if (!root.isConnected) return;
         history.replaceState(history.state,'','#supplier');
+        if (updated) {
+          // Refresh the search index and shop page before offering the new link.
+          try { setDirectory(await api('directory')); }
+          catch {
+            if (root.isConnected) root.innerHTML = '<p role="status">তথ্য সংরক্ষিত হয়েছে। পেজটি রিফ্রেশ করুন।</p>';
+            return;
+          }
+          if (!root.isConnected) return;
+        }
         render();
-        notify(discarding ? 'আবেদন প্রত্যাহার করা হয়েছে।' : 'পর্যালোচনার জন্য পাঠানো হয়েছে।');
+        notify(discarding ? 'আবেদন প্রত্যাহার করা হয়েছে।' : claimId!=null ? 'মালিকানার আবেদন পাঠানো হয়েছে' :
+          saved.visible && !profile.shop ? 'দোকান প্রকাশিত হয়েছে।' : 'দোকানের তথ্য সংরক্ষিত হয়েছে।');
       } catch (err) {
         response.classList.add('error');
         response.textContent = err.message;
